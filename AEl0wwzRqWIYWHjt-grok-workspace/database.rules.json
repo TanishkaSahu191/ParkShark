@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "presence": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email.matches(/.*@vitbhopal\\.ac\\.in$/)",
+      "$uid": {
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email.matches(/.*@vitbhopal\\.ac\\.in$/) && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['x', 'y', 'z', 'rotation', 'animState', 'displayName', 'avatarColor', 'lastSeen']) && (!data.exists() || (newData.child('lastSeen').isNumber() && data.child('lastSeen').isNumber() && newData.child('lastSeen').val() - data.child('lastSeen').val() >= 120))",
+        "x": {
+          ".validate": "newData.isNumber() && newData.val() >= -105 && newData.val() <= 105"
+        },
+        "y": {
+          ".validate": "newData.isNumber() && newData.val() >= -2 && newData.val() <= 30"
+        },
+        "z": {
+          ".validate": "newData.isNumber() && newData.val() >= -105 && newData.val() <= 105"
+        },
+        "rotation": {
+          ".validate": "newData.isNumber() && newData.val() >= -7 && newData.val() <= 7"
+        },
+        "animState": {
+          ".validate": "newData.isString() && (newData.val() === 'idle' || newData.val() === 'walking')"
+        },
+        "displayName": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+        },
+        "avatarColor": {
+          ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F]{6}$/)"
+        },
+        "lastSeen": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

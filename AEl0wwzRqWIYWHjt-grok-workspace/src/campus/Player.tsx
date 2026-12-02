@@ -6,6 +6,15 @@ import { sim } from "./sim";
 import { GATE_Z, SLOTS, SPAWN, PLACES, cameraBlocked, placeAt, resolve } from "./world";
 import { useBikesStore } from "@/store/useBikesStore";
 import { useUIStore } from "@/store/useUIStore";
+import { useAuthStore } from "@/store/useAuthStore";
+import { usePresenceStore } from "@/store/usePresenceStore";
+import {
+  PRESENCE_UPDATE_INTERVAL_MS,
+  hasPresenceChanged,
+  removeLocalPresence,
+  writeLocalPresence,
+  type PresencePose,
+} from "@/services/presenceService";
 
 const RADIUS = 0.42;
 const WALK = 4.6;
@@ -45,6 +54,7 @@ export function Player() {
   const forearmL = useRef<THREE.Group>(null);
   const forearmR = useRef<THREE.Group>(null);
   const shadow = useRef<THREE.Mesh>(null);
+  const playerRing = useRef<THREE.Mesh>(null);
   const yaw = useRef(SPAWN.yaw);
   const pitch = useRef(DEFAULT_FOLLOW_PITCH);
   const followDist = useRef(DEFAULT_FOLLOW_DIST);
@@ -58,7 +68,52 @@ export function Player() {
   const prevJump = useRef(false);
   const camReady = useRef(false);
   const phase = useRef(0);
+  const lastPresenceSentAt = useRef(0);
+  const lastSentPose = useRef<PresencePose | null>(null);
+  const sharePresence = usePresenceStore((s) => s.sharePresence);
+  const authUser = useAuthStore((s) => s.user);
   const { camera, gl } = useThree();
+
+  // Manage real student presence lifecycle (enter 3D scene, visibility pause, privacy toggle off, unmount)
+  useEffect(() => {
+    const uid = authUser?.uid;
+    if (!uid) return;
+
+    if (!sharePresence) {
+      lastSentPose.current = null;
+      void removeLocalPresence(uid);
+      return;
+    }
+
+    const pushCurrentPose = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const pose: PresencePose = {
+        x: pos.current.x,
+        y: pos.current.y,
+        z: pos.current.z,
+        rotation: face.current,
+        animState: speed.current > 0.25 ? "walking" : "idle",
+      };
+      lastSentPose.current = pose;
+      lastPresenceSentAt.current = performance.now();
+      void writeLocalPresence(uid, authUser.name, pose);
+    };
+
+    pushCurrentPose();
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        pushCurrentPose();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      lastSentPose.current = null;
+      void removeLocalPresence(uid);
+    };
+  }, [authUser?.uid, authUser?.name, sharePresence]);
 
   useEffect(() => {
     const keys = sim.keys;
@@ -450,6 +505,11 @@ export function Player() {
       const s = pos.current.y > 0.15 ? 0.72 : 1;
       shadow.current.scale.set(s, s, s);
     }
+    if (playerRing.current) {
+      playerRing.current.position.set(pos.current.x, 0.036, pos.current.z);
+      const s = pos.current.y > 0.15 ? 0.85 : 1;
+      playerRing.current.scale.set(s, s, s);
+    }
 
     const isOverview = useUIStore.getState().cameraMode === "overview";
     const targetCamDist = isOverview ? OVERVIEW_DIST : followDist.current;
@@ -509,6 +569,28 @@ export function Player() {
     sim.grounded = pos.current.y <= 0.001;
     sim.place = placeAt(pos.current.x, pos.current.z);
     useBikesStore.getState().setPlayerPosition(pos.current.x, pos.current.z);
+
+    // Throttled live RTDB presence write (250ms, only when moved/rotated/state changed, paused while hidden)
+    const nowPerf = performance.now();
+    if (
+      authUser?.uid &&
+      sharePresence &&
+      (typeof document === "undefined" || !document.hidden) &&
+      nowPerf - lastPresenceSentAt.current >= PRESENCE_UPDATE_INTERVAL_MS
+    ) {
+      const nextPose: PresencePose = {
+        x: pos.current.x,
+        y: pos.current.y,
+        z: pos.current.z,
+        rotation: face.current,
+        animState: moving ? "walking" : "idle",
+      };
+      if (hasPresenceChanged(lastSentPose.current, nextPose)) {
+        lastSentPose.current = nextPose;
+        lastPresenceSentAt.current = nowPerf;
+        void writeLocalPresence(authUser.uid, authUser.name, nextPose);
+      }
+    }
   });
 
   return (
@@ -605,6 +687,10 @@ export function Player() {
       </group>
       <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} position={[SPAWN.x, 0.03, SPAWN.z]} material={mat.shadow}>
         <circleGeometry args={[0.42, 18]} />
+      </mesh>
+      <mesh ref={playerRing} rotation={[-Math.PI / 2, 0, 0]} position={[SPAWN.x, 0.036, SPAWN.z]}>
+        <ringGeometry args={[0.48, 0.58, 28]} />
+        <meshBasicMaterial color="#38bdf8" transparent opacity={0.78} depthWrite={false} />
       </mesh>
     </group>
   );

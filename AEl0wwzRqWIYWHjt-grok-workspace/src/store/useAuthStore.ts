@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import { signOutUser } from "@/services/authService";
+import { removeLocalPresence } from "@/services/presenceService";
+import { usePresenceStore } from "@/store/usePresenceStore";
 
 export interface UserProfile {
   uid: string;
@@ -94,6 +96,12 @@ export const useAuthStore = create<AuthState>((set) => ({
     }),
 
   logout: async () => {
+    const uid = useAuthStore.getState().user?.uid;
+    if (uid) {
+      await removeLocalPresence(uid);
+    }
+    usePresenceStore.getState().clearPeers();
+
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem("parkshark_auth_user");

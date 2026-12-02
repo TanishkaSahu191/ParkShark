@@ -153,6 +153,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
             <p>
               Select your <span className="font-mono font-semibold text-sky-700 dark:text-sky-300">@{COLLEGE_DOMAIN}</span> Google account to enter campus. Personal Gmail accounts are rejected.
             </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+              Location in the 3D campus is shared live with other online students and is not stored.
+            </p>
           </div>
 
           <div className="pt-1 text-center text-xs text-slate-600 dark:text-slate-400">

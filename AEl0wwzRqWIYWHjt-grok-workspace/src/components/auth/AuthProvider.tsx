@@ -7,11 +7,27 @@ import {
   NON_COLLEGE_EMAIL_ERROR,
 } from "@/services/authService";
 import { useAuthStore } from "@/store/useAuthStore";
+import { usePresenceStore } from "@/store/usePresenceStore";
 import { useUIStore } from "@/store/useUIStore";
+import { subscribeToPresence } from "@/services/presenceService";
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { setUser, setLoading } = useAuthStore();
+  const { isAuthenticated, setUser, setLoading } = useAuthStore();
+  const { setPeers, clearPeers } = usePresenceStore();
   const { showToast } = useUIStore();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      clearPeers();
+      return;
+    }
+    const unsubscribePresence = subscribeToPresence((entries) => {
+      setPeers(entries);
+    });
+    return () => {
+      unsubscribePresence();
+    };
+  }, [isAuthenticated, setPeers, clearPeers]);
 
   useEffect(() => {
     let settled = false;
