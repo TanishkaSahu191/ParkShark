@@ -141,7 +141,7 @@ export const AppShellContent: React.FC = () => {
             className="size-full"
             shadows={!lowGraphics}
             dpr={lowGraphics ? 1 : [1, 1.6]}
-            camera={{ position: [0, 8, 96], fov: 52, near: 0.1, far: 280 }}
+            camera={{ position: [0, 10, 96], fov: 55, near: 0.1, far: 340 }}
             gl={{ antialias: !lowGraphics, powerPreference: "high-performance" }}
             onCreated={({ gl }) => {
               gl.toneMapping = THREE.ACESFilmicToneMapping;

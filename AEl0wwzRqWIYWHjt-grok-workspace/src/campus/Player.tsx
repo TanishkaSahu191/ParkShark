@@ -3,15 +3,24 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { mat } from "./materials";
 import { sim } from "./sim";
-import { SLOTS, SPAWN, PLACES, cameraBlocked, placeAt, resolve } from "./world";
+import { GATE_Z, SLOTS, SPAWN, PLACES, cameraBlocked, placeAt, resolve } from "./world";
 import { useBikesStore } from "@/store/useBikesStore";
+import { useUIStore } from "@/store/useUIStore";
 
 const RADIUS = 0.42;
 const WALK = 4.6;
 const RUN = 8.8;
+const DEFAULT_FOLLOW_DIST = 10.2;
+const DEFAULT_FOLLOW_PITCH = 0.25;
+const OVERVIEW_DIST = 54.0;
+
+function isGateBeam(x: number, y: number, z: number) {
+  return Math.abs(x) < 7.8 && Math.abs(z - GATE_Z) < 1.35 && y > 4.9 && y < 8.1;
+}
 const _resolved = { x: 0, z: 0 };
 const _desired = new THREE.Vector3();
 const _look = new THREE.Vector3();
+const _currentLook = new THREE.Vector3();
 
 function readPad() {
   const pads = navigator.getGamepads?.();
@@ -37,7 +46,10 @@ export function Player() {
   const forearmR = useRef<THREE.Group>(null);
   const shadow = useRef<THREE.Mesh>(null);
   const yaw = useRef(SPAWN.yaw);
-  const pitch = useRef(0.38);
+  const pitch = useRef(DEFAULT_FOLLOW_PITCH);
+  const followDist = useRef(DEFAULT_FOLLOW_DIST);
+  const smoothDist = useRef(DEFAULT_FOLLOW_DIST);
+  const smoothPitch = useRef(DEFAULT_FOLLOW_PITCH);
   const face = useRef(SPAWN.yaw);
   const turnTilt = useRef(0);
   const pos = useRef({ x: SPAWN.x, y: 0, z: SPAWN.z });
@@ -117,6 +129,10 @@ export function Player() {
       if (e.pointerId === pointerId) dragging = false;
     };
     const onContext = (e: Event) => e.preventDefault();
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      followDist.current = Math.max(6.5, Math.min(20, followDist.current + e.deltaY * 0.01));
+    };
     const onVis = () => {
       if (document.hidden) clear();
     };
@@ -128,6 +144,7 @@ export function Player() {
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     el.addEventListener("contextmenu", onContext);
+    el.addEventListener("wheel", onWheel, { passive: false });
 
     window.__controlsTest = {
       getYaw: () => sim.yaw,
@@ -162,6 +179,7 @@ export function Player() {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       el.removeEventListener("contextmenu", onContext);
+      el.removeEventListener("wheel", onWheel);
       delete window.__controlsTest;
     };
   }, [gl]);
@@ -187,9 +205,9 @@ export function Player() {
     sim.lookX = 0;
     sim.lookY = 0;
 
-    // Smooth reset orientation to North (yaw = 0, comfortable pitch = 0.35)
+    // Smooth reset orientation to North (yaw = 0, comfortable pitch = DEFAULT_FOLLOW_PITCH)
     if (sim.resetNorth) {
-      const targetPitch = 0.35;
+      const targetPitch = DEFAULT_FOLLOW_PITCH;
       const yawDiff = Math.atan2(Math.sin(-yaw.current), Math.cos(-yaw.current));
       const pitchDiff = targetPitch - pitch.current;
 
@@ -433,32 +451,55 @@ export function Player() {
       shadow.current.scale.set(s, s, s);
     }
 
-    let dist = 7.2;
-    const cosPitch = Math.cos(pitch.current);
-    for (let i = 1; i <= 8; i++) {
-      const t = (dist * i) / 8;
-      const cx = pos.current.x - fx * t * cosPitch;
-      const cz = pos.current.z - fz * t * cosPitch;
-      if (cameraBlocked(cx, cz, 0.4)) {
-        dist = Math.max(2.15, ((i - 1) / 8) * 7.2);
-        break;
+    const isOverview = useUIStore.getState().cameraMode === "overview";
+    const targetCamDist = isOverview ? OVERVIEW_DIST : followDist.current;
+    const activePitch = isOverview ? Math.max(0.72, pitch.current + 0.38) : pitch.current;
+
+    smoothDist.current += (targetCamDist - smoothDist.current) * Math.min(1, dt * 6);
+    smoothPitch.current += (activePitch - smoothPitch.current) * Math.min(1, dt * 6);
+
+    let dist = smoothDist.current;
+    const cosPitch = Math.cos(smoothPitch.current);
+    const sinPitch = Math.sin(smoothPitch.current);
+    if (!isOverview) {
+      for (let i = 1; i <= 8; i++) {
+        const t = (dist * i) / 8;
+        const cx = pos.current.x - fx * t * cosPitch;
+        const cy = pos.current.y + 1.75 + t * sinPitch;
+        const cz = pos.current.z - fz * t * cosPitch;
+        if (cameraBlocked(cx, cz, 0.4) || isGateBeam(cx, cy, cz)) {
+          dist = Math.max(2.6, ((i - 1) / 8) * dist);
+          break;
+        }
       }
     }
-    const hd = dist * Math.cos(pitch.current);
-    const lift = dist * Math.sin(pitch.current);
+    const hd = dist * cosPitch;
+    const lift = dist * sinPitch;
     _desired.set(
       pos.current.x - fx * hd,
-      pos.current.y + 1.55 + lift,
+      pos.current.y + (isOverview ? 4.0 : 1.75) + lift,
       pos.current.z - fz * hd,
     );
+
+    // Look ahead of the avatar so campus buildings & racks fill the frame instead of empty road
+    const lookAhead = isOverview ? 20.0 : 5.2;
+    const lookHeight = isOverview ? 1.5 : 2.1;
+    _look.set(
+      pos.current.x + fx * lookAhead,
+      pos.current.y + lookHeight,
+      pos.current.z + fz * lookAhead,
+    );
+
     if (!camReady.current) {
       camera.position.copy(_desired);
+      _currentLook.copy(_look);
       camReady.current = true;
     } else {
-      camera.position.lerp(_desired, 1 - Math.exp(-8 * dt));
+      const k = 1 - Math.exp(-8 * dt);
+      camera.position.lerp(_desired, k);
+      _currentLook.lerp(_look, k);
     }
-    _look.set(pos.current.x, pos.current.y + 1.35, pos.current.z);
-    camera.lookAt(_look);
+    camera.lookAt(_currentLook);
 
     sim.x = pos.current.x;
     sim.y = pos.current.y;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MapPin, X, Flame } from "lucide-react";
+import { MapPin, X, Flame, Eye, Video } from "lucide-react";
 import { sim, resetCameraToNorth } from "./sim";
 import { MAP_RECTS, PLACES, ROADS, SPAWN } from "./world";
 import { useBikesStore } from "@/store/useBikesStore";
@@ -339,7 +339,7 @@ export function Hud() {
   const snap = useSnap();
   const { user } = useAuthStore();
   const { heatmapMode, toggleHeatmapMode, navigatingStandId } = useBikesStore();
-  const { showPlaces, setShowPlaces } = useUIStore();
+  const { showPlaces, setShowPlaces, cameraMode, toggleCameraMode } = useUIStore();
   const [touchUi, setTouchUi] = useState(false);
   useEffect(() => {
     const apply = () => {
@@ -379,20 +379,38 @@ export function Hud() {
         </div>
       )}
 
-      <div className="pointer-events-auto absolute top-3 right-4 sm:right-5 flex flex-col items-center gap-3.5 z-20">
+      <div className="pointer-events-auto absolute top-3 right-4 sm:right-5 flex flex-col items-center gap-3 z-20">
         <MiniMap />
         <Compass />
+
+        {/* Follow-Cam / Campus Overview Camera Toggle */}
+        <button
+          id="camera-mode-toggle"
+          type="button"
+          onClick={toggleCameraMode}
+          title={cameraMode === "overview" ? "Switch to Follow Camera" : "Switch to Aerial Campus Overview"}
+          className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold shadow-lg transition-all ${cameraMode === "overview"
+              ? "bg-sky-600 text-white border-sky-400 ring-2 ring-sky-500/40"
+              : "bg-slate-900/90 text-slate-200 border-slate-700 hover:text-white hover:bg-slate-800"
+            }`}
+        >
+          {cameraMode === "overview" ? (
+            <Eye className="size-3.5 text-white" />
+          ) : (
+            <Video className="size-3.5 text-sky-400" />
+          )}
+          <span>{cameraMode === "overview" ? "Overview Cam" : "Follow Cam"}</span>
+        </button>
 
         {/* Phase 7 Requirement 3: Admin 3D Scene Heatmap Toggle */}
         {user?.role === "admin" && (
           <button
             type="button"
             onClick={toggleHeatmapMode}
-            className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold shadow-lg transition-all ${
-              heatmapMode
+            className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold shadow-lg transition-all ${heatmapMode
                 ? "bg-gradient-to-r from-amber-500 to-rose-600 text-white border-rose-400 ring-2 ring-rose-500/50"
                 : "bg-slate-900/90 text-slate-200 border-slate-700 hover:text-white hover:bg-slate-800"
-            }`}
+              }`}
           >
             <Flame className="size-4 text-orange-400" />
             <span>3D Heatmap: {heatmapMode ? "ON" : "OFF"}</span>

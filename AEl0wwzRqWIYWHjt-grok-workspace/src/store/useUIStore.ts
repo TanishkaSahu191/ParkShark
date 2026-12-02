@@ -49,12 +49,14 @@ if (typeof window !== "undefined") {
 interface UIState {
   theme: "dark" | "light";
   lowGraphics: boolean;
+  cameraMode: "follow" | "overview";
   activeTab: "campus" | "session" | "dashboard";
   navigatingStandId: string | null;
   toast: { message: string; type: "info" | "success" | "error" | "warning" } | null;
   showPlaces: boolean;
   toggleTheme: () => void;
   toggleLowGraphics: () => void;
+  toggleCameraMode: () => void;
   setTheme: (theme: "dark" | "light") => void;
   setActiveTab: (tab: "campus" | "session" | "dashboard") => void;
   setNavigatingStandId: (id: string | null) => void;
@@ -66,10 +68,16 @@ interface UIState {
 export const useUIStore = create<UIState>((set) => ({
   theme: getInitialTheme(),
   lowGraphics: getInitialLowGraphics(),
+  cameraMode: "follow",
   activeTab: "campus",
   navigatingStandId: null,
   toast: null,
   showPlaces: false,
+
+  toggleCameraMode: () =>
+    set((state) => ({
+      cameraMode: state.cameraMode === "follow" ? "overview" : "follow",
+    })),
 
   toggleLowGraphics: () =>
     set((state) => {
