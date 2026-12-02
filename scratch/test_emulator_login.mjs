@@ -57,7 +57,7 @@ async function main() {
   if (!browser) throw new Error("No Chrome or Edge found");
 
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const context = await browser.newContext({ viewport: { width: 1536, height: 864 } });
     const page = await context.newPage();
 
     await page.goto("http://localhost:8080/login", { waitUntil: "load" });
@@ -105,6 +105,18 @@ async function main() {
     const adminHeaderBtn = page.getByRole("button", { name: "Admin Control Center" });
     await adminHeaderBtn.waitFor({ state: "visible", timeout: 10000 });
     console.log("PASS Test 4: Custom claim admin: true recognized in UI after re-login!");
+
+    await page.waitForTimeout(3000);
+    const dismissBtn = page.getByRole("button", { name: /dismiss/i });
+    if ((await dismissBtn.count()) > 0) {
+      await dismissBtn.first().click().catch(() => {});
+      await page.waitForTimeout(400);
+    }
+    await page.screenshot({ path: "scratch/assets/screenshots/verify_layout_desktop.png" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: "scratch/assets/screenshots/verify_layout_mobile.png" });
+    console.log("Captured verify_layout_desktop.png and verify_layout_mobile.png");
   } finally {
     await browser.close();
   }

@@ -69,9 +69,9 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
     : null;
 
   return (
-    <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-3 sm:p-4 pb-20 overflow-hidden">
-      {/* 1. Top HUD Overlay: Building Occupancy Chips with Free Counts (Requirement 4; offset cleanly on mobile below location chip) */}
-      <div className="pointer-events-auto flex items-center justify-center lg:justify-between gap-2 max-w-xl lg:max-w-4xl mx-auto w-full mt-16 lg:mt-0 flex-wrap sm:flex-nowrap">
+    <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between px-3 pt-3 pb-24 sm:px-5 sm:pt-4 sm:pb-24">
+      {/* 1. Top HUD Overlay: Building Occupancy Chips with Free Counts */}
+      <div className="pointer-events-auto flex items-center justify-start lg:justify-between gap-2 max-w-xl lg:max-w-4xl w-[calc(100%-7rem)] sm:w-[calc(100%-11.5rem)] lg:w-full lg:mx-auto mt-16 lg:mt-0 flex-wrap sm:flex-nowrap">
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center sm:justify-start">
           {(["AB1", "AB2", "AB3"] as const).map((code) => {
             const summary = buildingSummaries[code];
@@ -200,8 +200,8 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
         </div>
       )}
 
-      {/* 3. Floating Bottom Card: Nearest Available Stand (Requirement 4 & 5) */}
-      <div className="pointer-events-auto max-w-sm w-full mx-auto sm:ml-4 sm:mr-auto mb-20 sm:mb-4">
+      {/* 3. Floating Bottom Card: Nearest Available Stand (sits cleanly above BottomTabBar on all viewports) */}
+      <div className="pointer-events-auto max-w-sm w-full mx-auto sm:ml-0 sm:mr-auto mb-1">
         {nearest ? (
           <Card className="p-4 shadow-2xl border-slate-200 dark:border-white/20 bg-white/95 dark:bg-slate-900/90 backdrop-blur-xl text-slate-900 dark:text-slate-100">
             <div className="flex items-start justify-between gap-3 mb-3">

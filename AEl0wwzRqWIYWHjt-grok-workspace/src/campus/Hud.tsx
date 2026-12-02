@@ -256,7 +256,7 @@ function Compass() {
       </button>
 
       {/* Live Heading Pill */}
-      <span className="mt-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold tracking-tight bg-slate-900/90 text-sky-300 border border-slate-700/70 shadow-sm backdrop-blur-sm pointer-events-none">
+      <span className="mt-2 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold tracking-tight bg-slate-900/90 text-sky-300 border border-slate-700/70 shadow-sm backdrop-blur-sm pointer-events-none">
         {heading}
       </span>
     </div>
@@ -368,7 +368,7 @@ export function Hud() {
     <div className="pointer-events-none absolute inset-0 z-10">
       {/* Location / Current Area Chip (offset cleanly below sticky Header; hidden during active navigation to prevent overlay collision) */}
       {!navigatingStandId && (
-        <div className="pointer-events-auto absolute top-3 left-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/90 px-3.5 py-2 text-slate-900 dark:text-slate-100 shadow-xl backdrop-blur-md max-w-xs transition-colors">
+        <div className="pointer-events-auto absolute top-3 left-4 sm:left-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/90 px-3.5 py-2 text-slate-900 dark:text-slate-100 shadow-xl backdrop-blur-md max-w-xs transition-colors">
           <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-sky-600 dark:text-sky-400 uppercase">
             <MapPin className="size-3 text-sky-500 shrink-0" />
             <span>VIT Campus Location</span>
@@ -379,7 +379,7 @@ export function Hud() {
         </div>
       )}
 
-      <div className="pointer-events-auto absolute top-3 right-3 flex flex-col items-end gap-2.5 z-20">
+      <div className="pointer-events-auto absolute top-3 right-4 sm:right-5 flex flex-col items-center gap-3.5 z-20">
         <MiniMap />
         <Compass />
 

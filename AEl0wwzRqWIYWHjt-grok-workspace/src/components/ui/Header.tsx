@@ -15,18 +15,18 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white dark:bg-[#0b2a4a] text-slate-800 dark:text-slate-100 shadow-sm dark:shadow-md border-b border-slate-200 dark:border-[#163c63] transition-colors duration-200">
-      <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div className="w-full px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand / Logo */}
         <button
           onClick={() => onNavigateRoute?.("/campus")}
-          className="flex items-center gap-2.5 font-bold text-lg tracking-tight hover:opacity-90 transition-opacity"
+          className="flex items-center gap-2 font-bold text-lg tracking-tight hover:opacity-90 transition-opacity shrink-0"
         >
           <img
             src="/parkshark-icon.png"
             alt="ParkShark Logo"
-            className="size-9 object-contain drop-shadow"
+            className="size-8 sm:size-9 object-contain drop-shadow"
           />
-          <span className="font-display tracking-tight text-xl font-extrabold flex items-center">
+          <span className="font-display tracking-tight text-lg sm:text-xl font-extrabold flex items-center">
             <span className="text-slate-900 dark:text-white">Park</span>
             <span className="text-[#00c2cb]">Shark</span>
           </span>
@@ -35,10 +35,10 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
           </span>
         </button>
 
-        {/* User Greeting & Avatar */}
-        <div className="flex items-center gap-3">
+        {/* User Greeting & Actions */}
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
           {isAuthenticated && user && (
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
+            <div className="hidden sm:flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
               {user.photoURL && (
                 <img
                   src={user.photoURL}
@@ -47,7 +47,7 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
                   className="size-7 rounded-full object-cover border border-sky-400/50 shadow-sm"
                 />
               )}
-              <span id="user-greeting" className="font-semibold text-sky-600 dark:text-sky-200 max-w-[160px] truncate">
+              <span id="user-greeting" className="font-semibold text-sky-600 dark:text-sky-200 max-w-[150px] truncate">
                 Hi, {user.name}
               </span>
             </div>
