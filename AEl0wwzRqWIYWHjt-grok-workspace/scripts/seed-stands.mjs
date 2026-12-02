@@ -4,30 +4,28 @@
  * Can be run against the Firestore emulator (127.0.0.1:8085) or live Firestore.
  */
 
-import { initializeApp } from "firebase/app";
-import { getFirestore, connectFirestoreEmulator, doc, writeBatch } from "firebase/firestore";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 
-const firebaseConfig = {
-  apiKey: process.env.VITE_FIREBASE_API_KEY || "demo-parkshark-key",
-  projectId: process.env.VITE_FIREBASE_PROJECT_ID || "parkshark-vit",
-  authDomain: "parkshark-vit.firebaseapp.com",
-};
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const requireFromFunctions = createRequire(path.resolve(__dirname, "../functions/package.json"));
+const admin = requireFromFunctions("firebase-admin");
 
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
-
-// Configure emulator host
-const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085";
-const [host, portStr] = emulatorHost.split(":");
-const port = Number(portStr) || 8085;
-
-try {
-  connectFirestoreEmulator(db, host, port);
-  console.log(`[Seed] Connected to Firestore emulator at ${host}:${port}`);
-} catch (err) {
-  console.log(`[Seed] Emulator connection notice: ${err?.message || err}`);
+if (!process.env.FIRESTORE_EMULATOR_HOST && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
 }
+
+if (!admin.apps.length) {
+  admin.initializeApp({
+    projectId: process.env.VITE_FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT || "parkshark-vit",
+  });
+}
+const db = admin.firestore();
+const host = process.env.FIRESTORE_EMULATOR_HOST || "production";
+const port = host.includes(":") ? host.split(":")[1] : "";
+console.log(`[Seed] Connected Admin SDK to Firestore (${host})`);
 
 // Timeout after 4s if emulator is not listening
 const timeout = setTimeout(() => {
@@ -109,10 +107,10 @@ async function seed() {
 
   console.log(`[Seed] Writing ${stands.length} stands to collection 'stands'...`);
 
-  const batch = writeBatch(db);
+  const batch = db.batch();
 
   for (const stand of stands) {
-    const standRef = doc(db, "stands", stand.id);
+    const standRef = db.collection("stands").doc(stand.id);
     batch.set(standRef, stand, { merge: true });
   }
 
