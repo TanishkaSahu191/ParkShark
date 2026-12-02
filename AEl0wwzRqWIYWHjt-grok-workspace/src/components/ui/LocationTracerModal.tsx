@@ -10,7 +10,9 @@ import {
   Clock,
   Radio,
   Footprints,
+  QrCode,
   ShieldCheck,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -37,6 +39,7 @@ export const LocationTracerModal: React.FC<LocationTracerModalProps> = ({
   } = useBikesStore();
 
   const [stage, setStage] = useState<"tracing" | "located">("tracing");
+  const [showDemoTools, setShowDemoTools] = useState(false);
   const [gpsData, setGpsData] = useState<{
     lat: number;
     lng: number;
@@ -128,6 +131,14 @@ export const LocationTracerModal: React.FC<LocationTracerModalProps> = ({
     onClose();
     onNavigate(`/navigate/${stand.id}?autowalk=true`);
   };
+
+  const handleScanQrToPark = () => {
+    if (!nearestStandResult) return;
+    onClose();
+    onNavigate(`/lock/${nearestStandResult.stand.id}`);
+  };
+
+  const hasArrived = Boolean(nearestStandResult && nearestStandResult.distance <= 2.0);
 
   const walkingSeconds = nearestStandResult
     ? Math.round(nearestStandResult.distance / 1.3)
@@ -261,39 +272,92 @@ export const LocationTracerModal: React.FC<LocationTracerModalProps> = ({
             )}
 
             {/* Actions */}
-            <div className="space-y-2 pt-1">
-              {/* Primary: View Route */}
-              <Button
-                variant="primary"
-                size="md"
-                fullWidth
-                onClick={handleViewRoute}
-                leftIcon={<Navigation className="size-4" />}
-                className="bg-sky-600 hover:bg-sky-500 font-bold py-2.5 text-sm shadow-lg shadow-sky-600/30"
-              >
-                View Route to Stand {nearestStandResult?.stand.id}
-              </Button>
+            <div className="space-y-2.5 pt-1">
+              {/* Primary CTA: Start Route (or Scan QR to park if already within 2m) */}
+              {nearestStandResult && (
+                hasArrived ? (
+                  <Button
+                    id="tracer-primary-action"
+                    variant="primary"
+                    size="md"
+                    fullWidth
+                    onClick={handleScanQrToPark}
+                    leftIcon={<QrCode className="size-4" />}
+                    className="bg-emerald-600 hover:bg-emerald-500 font-bold py-2.5 text-sm shadow-lg shadow-emerald-600/30"
+                  >
+                    I&apos;ve arrived, Scan QR to park
+                  </Button>
+                ) : (
+                  <Button
+                    id="tracer-primary-action"
+                    variant="primary"
+                    size="md"
+                    fullWidth
+                    onClick={handleViewRoute}
+                    leftIcon={<Navigation className="size-4" />}
+                    className="bg-sky-600 hover:bg-sky-500 font-bold py-2.5 text-sm shadow-lg shadow-sky-600/30"
+                  >
+                    Start Route
+                  </Button>
+                )
+              )}
 
-              {/* Take Me to Slot (Auto-Walk) */}
+              {/* Clear tappable dismiss button */}
               <Button
+                id="tracer-dismiss-button"
                 variant="outline"
                 size="md"
                 fullWidth
-                onClick={handleTakeMeThere}
-                leftIcon={<Footprints className="size-4 text-sky-500 dark:text-sky-400" />}
-                className="border-slate-300 dark:border-sky-500/40 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 text-xs font-semibold"
+                onClick={onClose}
+                className="border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold text-sm py-2"
               >
-                Take Me to Slot (Auto-Walk Along Route)
+                Not now
               </Button>
 
-              {/* Dismiss / Explore Campus */}
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-full text-center py-1 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-300 transition-colors"
-              >
-                Explore campus freely on your own
-              </button>
+              {/* Secondary simulation tools hidden behind explicit Demo tools switch */}
+              {nearestStandResult && !hasArrived && (
+                <div className="pt-2 mt-1 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                      <SlidersHorizontal className="size-3.5 text-slate-400" />
+                      <span>Demo tools</span>
+                    </span>
+                    <button
+                      id="tracer-demo-tools-switch"
+                      type="button"
+                      role="switch"
+                      aria-checked={showDemoTools}
+                      aria-label="Toggle demo tools"
+                      onClick={() => setShowDemoTools((prev) => !prev)}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                        showDemoTools
+                          ? "bg-sky-600 border-sky-500"
+                          : "bg-slate-300 dark:bg-slate-700 border-slate-300 dark:border-slate-600"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block size-3.5 transform rounded-full bg-white shadow transition-transform ${
+                          showDemoTools ? "translate-x-4" : "translate-x-0.5"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {showDemoTools && (
+                    <Button
+                      id="tracer-autowalk-demo"
+                      variant="outline"
+                      size="sm"
+                      fullWidth
+                      onClick={handleTakeMeThere}
+                      leftIcon={<Footprints className="size-4 text-sky-500 dark:text-sky-400" />}
+                      className="border-sky-300 dark:border-sky-500/40 bg-sky-50/70 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-semibold"
+                    >
+                      Auto-walk (demo)
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
