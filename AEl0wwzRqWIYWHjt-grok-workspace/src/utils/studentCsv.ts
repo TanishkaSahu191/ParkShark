@@ -6,58 +6,9 @@ export interface PreRegisteredStudent {
 }
 
 /**
- * Global fallback and in-memory pre-registered students directory
+ * In-memory directory populated solely via admin CSV bulk imports (no hardcoded demo credentials).
  */
-export const PRE_REGISTERED_STUDENTS: Record<string, PreRegisteredStudent> = {
-  "+919876543210": {
-    collegeId: "21BCE1042",
-    name: "Arjun Sharma",
-    phone: "+919876543210",
-    role: "student",
-  },
-  "21BCE1042": {
-    collegeId: "21BCE1042",
-    name: "Arjun Sharma",
-    phone: "+919876543210",
-    role: "student",
-  },
-  "+919876543211": {
-    collegeId: "21BCE1088",
-    name: "Priya Patel",
-    phone: "+919876543211",
-    role: "student",
-  },
-  "21BCE1088": {
-    collegeId: "21BCE1088",
-    name: "Priya Patel",
-    phone: "+919876543211",
-    role: "student",
-  },
-  "+919876543212": {
-    collegeId: "22BCE1984",
-    name: "Rohan Verma",
-    phone: "+919876543212",
-    role: "student",
-  },
-  "22BCE1984": {
-    collegeId: "22BCE1984",
-    name: "Rohan Verma",
-    phone: "+919876543212",
-    role: "student",
-  },
-  "+919876543299": {
-    collegeId: "ADMIN01",
-    name: "Campus Security Admin",
-    phone: "+919876543299",
-    role: "admin",
-  },
-  "ADMIN01": {
-    collegeId: "ADMIN01",
-    name: "Campus Security Admin",
-    phone: "+919876543299",
-    role: "admin",
-  },
-};
+export const PRE_REGISTERED_STUDENTS: Record<string, PreRegisteredStudent> = {};
 
 // Auto-hydrate saved bulk students on startup
 if (typeof window !== "undefined") {
@@ -87,7 +38,7 @@ export function formatPhoneNumber(input: string): string {
 }
 
 /**
- * Phase 7 Requirement 2: Bulk Student Registration via CSV
+ * Bulk Student Registration via CSV
  */
 export function parseStudentCsv(csvText: string): {
   valid: PreRegisteredStudent[];
@@ -101,7 +52,6 @@ export function parseStudentCsv(csvText: string): {
     return { valid, errors };
   }
 
-  // Detect and skip header row if present
   let startIndex = 0;
   const firstLine = lines[0].toLowerCase();
   if (
@@ -114,39 +64,35 @@ export function parseStudentCsv(csvText: string): {
   }
 
   for (let i = startIndex; i < lines.length; i++) {
-    const rawLine = lines[i];
-    const parts = rawLine.split(/[,;]/).map((p) => p.trim().replace(/^["']|["']$/g, ""));
-
+    const raw = lines[i];
+    const parts = raw.split(",").map((p) => p.trim());
     if (parts.length < 3) {
       errors.push({
         row: i + 1,
         reason: "Must have at least 3 columns (name, collegeId, phone)",
-        raw: rawLine,
+        raw,
       });
       continue;
     }
 
     const [name, collegeId, phone, roleRaw] = parts;
-
     if (!name || name.length < 2) {
-      errors.push({ row: i + 1, reason: "Invalid name", raw: rawLine });
+      errors.push({ row: i + 1, reason: "Invalid name (too short)", raw });
       continue;
     }
 
     if (!collegeId || collegeId.length < 3) {
-      errors.push({ row: i + 1, reason: "Invalid College Registration ID", raw: rawLine });
+      errors.push({ row: i + 1, reason: "Invalid College ID", raw });
       continue;
     }
 
-    const cleanedPhone = phone.replace(/[^\d+]/g, "");
-    if (cleanedPhone.length < 10) {
-      errors.push({ row: i + 1, reason: "Invalid phone number (must be at least 10 digits)", raw: rawLine });
+    const formattedPhone = formatPhoneNumber(phone);
+    if (!/^\+\d{10,15}$/.test(formattedPhone)) {
+      errors.push({ row: i + 1, reason: `Invalid phone number format: ${phone}`, raw });
       continue;
     }
 
-    const formattedPhone = formatPhoneNumber(cleanedPhone);
-    const role: "student" | "admin" =
-      roleRaw?.toLowerCase() === "admin" ? "admin" : "student";
+    const role = roleRaw && roleRaw.toLowerCase() === "admin" ? "admin" : "student";
 
     valid.push({
       name,
@@ -226,4 +172,3 @@ export function getRegisteredStudents(): PreRegisteredStudent[] {
 
   return Array.from(map.values());
 }
-

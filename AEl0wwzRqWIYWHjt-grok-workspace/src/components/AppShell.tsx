@@ -6,6 +6,7 @@ import { Header } from "@/components/ui/Header";
 import { BottomTabBar } from "@/components/ui/BottomTabBar";
 import { Toast } from "@/components/ui/Toast";
 import { AuthProvider } from "@/components/auth/AuthProvider";
+import { RollNumberModal } from "@/components/auth/RollNumberModal";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useBikesStore } from "@/store/useBikesStore";
 import { useUIStore } from "@/store/useUIStore";
@@ -211,6 +212,7 @@ export const AppShellContent: React.FC = () => {
             )}
             {isAdminQrRoute && <AdminQrCodesScreen onNavigate={navigate} />}
             {isAdminRoute && <AdminScreen onNavigate={navigate} />}
+            <RollNumberModal />
           </>
         )}
       </main>

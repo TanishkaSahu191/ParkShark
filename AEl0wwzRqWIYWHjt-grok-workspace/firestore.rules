@@ -2,25 +2,27 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     // ===============================================================
-    // Helper Functions & Role-Based Access Control
+    // Helper Functions & College-Verified RBAC
     // ===============================================================
-    
-    function isAuthenticated() {
-      return request.auth != null && request.auth.uid != null;
+
+    // Rejects unauthenticated, unverified, or non-college Google accounts
+    function isCollegeUser() {
+      return request.auth != null &&
+        request.auth.uid != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string &&
+        request.auth.token.email.matches('.*@vitbhopal\\.ac\\.in$');
     }
-    
+
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return isCollegeUser() && request.auth.uid == userId;
     }
-    
+
+    // Admin access comes strictly from Firebase custom claim `admin == true`
     function isAdmin() {
-      return isAuthenticated() && (
-        request.auth.token.role == 'admin' ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
-      );
+      return isCollegeUser() && request.auth.token.admin == true;
     }
 
     function isValidComplaintCategory(category) {
@@ -36,62 +38,73 @@ service cloud.firestore {
     // ===============================================================
 
     // 1. User Profiles (/users/{userId})
+    // Students can only read and write their own profile (and cannot grant themselves admin).
     match /users/{userId} {
-      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
-      allow create, update: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if (
+        isOwner(userId) &&
+        !('admin' in request.resource.data) &&
+        (!('role' in request.resource.data) || request.resource.data.role == 'student')
+      ) || isAdmin();
       allow delete: if isAdmin();
     }
 
     // 2. 150 Bicycle Parking Stands (/stands/{standId})
-    // Students can read real-time availability in 3D campus & navigation.
-    // Writes (locking, maintenance toggles) must go through Admin or Cloud Functions (Admin SDK).
+    // Verified college users can view stand availability on the 3D campus map.
+    // Only admins (or Admin SDK Cloud Functions) can modify or force-release stands.
     match /stands/{standId} {
-      allow read: if isAuthenticated();
+      allow read: if isCollegeUser();
       allow write: if isAdmin();
     }
 
     // 3. Active & Historical Parking Sessions (/sessions/{sessionId})
-    // Students can read only their own active/past sessions.
-    // Writes are strictly mediated through secure Cloud Functions (Admin SDK) to enforce atomic transactions.
+    // Students can read and write ONLY their own parking sessions.
     match /sessions/{sessionId} {
-      allow read: if isAuthenticated() && (
-        resource.data.userId == request.auth.uid ||
-        resource.data.uid == request.auth.uid ||
-        isAdmin()
-      );
-      allow write: if isAdmin();
+      allow read: if (
+        isCollegeUser() &&
+        (resource.data.userId == request.auth.uid || resource.data.uid == request.auth.uid)
+      ) || isAdmin();
+
+      allow create: if (
+        isCollegeUser() &&
+        request.resource.data.userId == request.auth.uid
+      ) || isAdmin();
+
+      allow update: if (
+        isCollegeUser() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid
+      ) || isAdmin();
+
+      allow delete: if (
+        isCollegeUser() &&
+        resource.data.userId == request.auth.uid
+      ) || isAdmin();
     }
 
     // 4. Audit & Activity Logs (/activity_logs/{logId} and /activity/{activityId})
     match /activity_logs/{logId} {
-      allow read: if isAuthenticated() && (
-        resource.data.userId == request.auth.uid ||
-        isAdmin()
-      );
+      allow read: if (isCollegeUser() && resource.data.userId == request.auth.uid) || isAdmin();
       allow write: if isAdmin();
     }
 
     match /activity/{activityId} {
-      allow read: if isAuthenticated() && (
-        resource.data.userId == request.auth.uid ||
-        resource.data.uid == request.auth.uid ||
-        isAdmin()
-      );
+      allow read: if (
+        isCollegeUser() &&
+        (resource.data.userId == request.auth.uid || resource.data.uid == request.auth.uid)
+      ) || isAdmin();
       allow write: if isAdmin();
     }
 
     // 5. Student Incident Reports & Complaints (/complaints/{ticketId})
     match /complaints/{ticketId} {
-      // Students can view their own filed complaints; Admins can view all complaints.
-      allow read: if isAuthenticated() && (
-        resource.data.uid == request.auth.uid ||
-        resource.data.studentId == request.auth.uid ||
-        resource.data.studentId == request.auth.token.collegeId ||
-        isAdmin()
-      );
-      
-      // Validated complaint filing by authenticated students
-      allow create: if isAuthenticated() && (
+      allow read: if (
+        isCollegeUser() &&
+        (resource.data.uid == request.auth.uid || resource.data.studentId == request.auth.uid)
+      ) || isAdmin();
+
+      allow create: if isCollegeUser() && (
+        request.resource.data.uid == request.auth.uid &&
         request.resource.data.title is string &&
         request.resource.data.title.size() >= 3 &&
         request.resource.data.title.size() <= 120 &&
@@ -101,22 +114,17 @@ service cloud.firestore {
         isValidComplaintPriority(request.resource.data.priority) &&
         request.resource.data.status == 'pending'
       );
-      
-      // Only admins or facilities technicians can update status and resolution notes
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+
+      allow update, delete: if isAdmin();
     }
 
-    // 6. Pre-registered Student Whitelist (/preRegisteredStudents/{studentId})
+    // 6. Admin-Only Collections (Admin Data, Whitelist, Analytics Settings)
     match /preRegisteredStudents/{studentId} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow read, write: if isAdmin();
     }
 
-    // 7. System Settings & Analytics Heatmaps (/system_settings/{settingId})
     match /system_settings/{settingId} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow read, write: if isAdmin();
     }
   }
 }

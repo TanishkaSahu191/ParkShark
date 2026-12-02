@@ -1,19 +1,14 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Bike, ShieldCheck, ArrowRight, RefreshCw, KeyRound, AlertCircle, UserCheck } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useUIStore } from "@/store/useUIStore";
-import { useBikesStore } from "@/store/useBikesStore";
 import {
-  lookupPreRegistered,
-  initRecaptcha,
-  sendOtp,
-  syncUserProfile,
-  type PreRegisteredStudent,
+  COLLEGE_DOMAIN,
+  NON_COLLEGE_EMAIL_ERROR,
+  signInWithCollegeGoogle,
 } from "@/services/authService";
-import type { ConfirmationResult, RecaptchaVerifier } from "firebase/auth";
 
 const LOGIN_BG_VIDEO_URL =
   "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261029_084141_6ac02cf2-9847-4e03-9a9c-81a4ec81dd93.mp4";
@@ -22,221 +17,74 @@ interface LoginScreenProps {
   onNavigate: (route: string) => void;
 }
 
+const GoogleLogoIcon: React.FC = () => (
+  <svg className="size-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+    />
+  </svg>
+);
+
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
-  const { isAuthenticated, setUser } = useAuthStore();
+  const { isAuthenticated, isLoading, setUser } = useAuthStore();
   const { showToast } = useUIStore();
 
-  const [identifier, setIdentifier] = useState("");
-  const [step, setStep] = useState<"phone" | "otp">("phone");
-  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
-  const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [matchedStudent, setMatchedStudent] = useState<PreRegisteredStudent | null>(null);
-  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
-
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-  const otpInputsRef = useRef<(HTMLInputElement | null)[]>([]);
-
-  // If already authenticated, redirect to campus
+  // Redirect once Firebase confirms a valid college Google session
   useEffect(() => {
     if (isAuthenticated) {
       onNavigate("/campus");
     }
   }, [isAuthenticated, onNavigate]);
 
-  // 30-second cooldown timer
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setInterval(() => setCooldown((c) => c - 1), 1000);
-    return () => clearInterval(timer);
-  }, [cooldown]);
-
-  // Helper to get or init RecaptchaVerifier
-  const getRecaptchaVerifier = (): RecaptchaVerifier => {
-    if (!recaptchaVerifierRef.current) {
-      recaptchaVerifierRef.current = initRecaptcha("recaptcha-container");
-    }
-    return recaptchaVerifierRef.current;
-  };
-
-  /**
-   * Step 1: Send OTP with reCAPTCHA
-   * Validates pre-registration first: if not pre-registered, shows "Contact your college admin."
-   */
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGoogleSignIn = async () => {
     setError(null);
-
-    const val = identifier.trim();
-    if (!val) {
-      setError("Please enter your College ID or registered mobile number");
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
-      // 1. Verify pre-registration whitelist
-      const student = await lookupPreRegistered(val);
-      if (!student) {
-        // Requirement 3: "If the user is not pre-registered by an admin, show 'Contact your college admin.'"
-        setError("Contact your college admin.");
-        setIsSubmitting(false);
-        return;
-      }
-
-      setMatchedStudent(student);
-
-      // 2. Initialize reCAPTCHA & send OTP via Firebase Auth
-      const verifier = getRecaptchaVerifier();
-      const confirmation = await sendOtp(student.phone, verifier);
-      setConfirmationResult(confirmation);
-
-      // 3. Move to OTP step
-      setStep("otp");
-      setCooldown(30);
-      showToast(`OTP sent to ${student.phone} (Test code: 123456)`, "info");
-
-      setTimeout(() => {
-        otpInputsRef.current[0]?.focus();
-      }, 150);
-    } catch (err: any) {
-      console.error("[LoginScreen] sendOtp error:", err);
-      if (err?.code === "auth/invalid-phone-number") {
-        setError("Invalid phone number format. Please check your credentials.");
-      } else if (err?.code === "auth/too-many-requests") {
-        setError("Too many attempts. Please wait a moment before trying again.");
-      } else {
-        setError(err?.message || "Failed to send OTP. Please try again.");
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  /**
-   * Auto-advance 6 OTP boxes
-   */
-  const handleOtpChange = (index: number, value: string) => {
-    if (!/^\d*$/.test(value)) return;
-    setError(null);
-
-    const newOtp = [...otp];
-    newOtp[index] = value.slice(-1);
-    setOtp(newOtp);
-
-    // Auto-advance to next box
-    if (value && index < 5) {
-      otpInputsRef.current[index + 1]?.focus();
-    }
-  };
-
-  /**
-   * Backspace navigation across boxes
-   */
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && !otp[index] && index > 0) {
-      otpInputsRef.current[index - 1]?.focus();
-    }
-  };
-
-  /**
-   * Paste support: pastes 6 digits across the 6 boxes and focuses the last box
-   */
-  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-    if (!pasted) return;
-
-    const newOtp = [...otp];
-    for (let i = 0; i < 6; i++) {
-      newOtp[i] = pasted[i] || "";
-    }
-    setOtp(newOtp);
-
-    const targetIndex = Math.min(pasted.length, 5);
-    otpInputsRef.current[targetIndex]?.focus();
-  };
-
-  /**
-   * Step 2: Verify OTP and complete login
-   * Handles error codes: 'auth/invalid-verification-code', 'auth/code-expired'
-   */
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = otp.join("");
-
-    if (code.length !== 6) {
-      setError("Please enter the complete 6-digit verification code");
-      return;
-    }
-
-    if (!confirmationResult) {
-      setError("Verification session expired. Please request a new OTP.");
-      setStep("phone");
-      return;
-    }
-
-    setIsSubmitting(true);
-    setError(null);
-
-    try {
-      // 1. Confirm OTP with Firebase Auth
-      const userCredential = await confirmationResult.confirm(code);
-      const fbUser = userCredential.user;
-
-      // 2. Sync / create users/{uid} in Firestore on first login
-      const profile = await syncUserProfile(fbUser, matchedStudent);
-
-      // 3. Update store and transition directly into the 3D campus
+      const profile = await signInWithCollegeGoogle();
       setUser(profile);
       showToast(`Welcome to VIT Bhopal Campus, ${profile.name}!`, "success");
       onNavigate("/campus");
     } catch (err: any) {
-      console.error("[LoginScreen] verifyOtp error:", err);
-      // Requirement 2: "error messages for invalid or expired codes"
-      if (err?.code === "auth/invalid-verification-code") {
-        setError("Invalid verification code. Please check and try again.");
-      } else if (err?.code === "auth/code-expired") {
-        setError("Verification code has expired. Please request a new OTP.");
+      console.error("[LoginScreen] Google Sign-In error:", err);
+
+      const code = err?.code as string | undefined;
+      if (err?.message === NON_COLLEGE_EMAIL_ERROR) {
+        setError(NON_COLLEGE_EMAIL_ERROR);
+      } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        setError("Sign-in popup was closed. Click below and select your college Google account.");
+      } else if (code === "auth/popup-blocked") {
+        setError("Pop-up blocked by your browser. Please allow pop-ups and try again.");
+      } else if (code === "auth/network-request-failed") {
+        setError("Network error while contacting Google Sign-In. Check your connection or emulator.");
       } else {
-        setError(err?.message || "Verification failed. Please try again.");
+        setError(err?.message || "Failed to sign in with Google. Please try again.");
       }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  /**
-   * Resend OTP with 30s cooldown
-   */
-  const handleResend = async () => {
-    if (cooldown > 0 || !matchedStudent) return;
-    setError(null);
-    setIsSubmitting(true);
-
-    try {
-      const verifier = getRecaptchaVerifier();
-      const confirmation = await sendOtp(matchedStudent.phone, verifier);
-      setConfirmationResult(confirmation);
-      setCooldown(30);
-      setOtp(["", "", "", "", "", ""]);
-      showToast(`New OTP sent to ${matchedStudent.phone}! Code: 123456`, "info");
-      otpInputsRef.current[0]?.focus();
-    } catch (err: any) {
-      console.error("[LoginScreen] Resend error:", err);
-      setError("Failed to resend OTP. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="relative min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4 pb-20 animate-fade-in overflow-hidden">
-      {/* Background Video */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+    <div className="relative min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4 overflow-hidden">
+      {/* Live Motion Campus Background Video */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-slate-900 dark:bg-[#08162b]">
         <video
           autoPlay
           loop
@@ -246,12 +94,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
           className="size-full object-cover scale-105"
           src={LOGIN_BG_VIDEO_URL}
         />
-        {/* Dual-theme overlay: clean crisp frost in light mode, deep navy frost in dark mode */}
         <div className="absolute inset-0 bg-gradient-to-b from-slate-900/40 via-slate-900/30 to-slate-950/50 dark:from-[#08162b]/85 dark:via-[#08162b]/65 dark:to-[#061224]/90 backdrop-blur-[1px]" />
       </div>
-
-      {/* Invisible reCAPTCHA container */}
-      <div id="recaptcha-container" />
 
       <Card className="relative z-10 w-full max-w-md p-6 sm:p-8 shadow-2xl border-slate-200/90 dark:border-white/20 bg-white/95 dark:bg-slate-900/85 backdrop-blur-xl">
         {/* Brand Header */}
@@ -274,158 +118,50 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
         {error && (
           <div
             id="auth-error-message"
-            className="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/80 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5 animate-shake"
+            role="alert"
+            className="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/80 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5"
           >
             <AlertCircle className="size-4 shrink-0 text-red-500 dark:text-red-400 mt-0.5" />
             <div className="flex-1 font-medium">{error}</div>
           </div>
         )}
 
-        {step === "phone" ? (
-          <form onSubmit={handleSendOtp} className="space-y-4">
-            <Input
-              id="login-identifier-input"
-              label="College ID or Mobile Number"
-              placeholder="e.g. 21BCE1042 or 9876543210"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              autoFocus
-              helperText="Enter your registered VIT student ID or 10-digit mobile number"
-            />
-
+        <div className="space-y-4">
+          {isLoading ? (
+            <div className="py-6 flex flex-col items-center justify-center gap-2 text-slate-600 dark:text-slate-300">
+              <Loader2 className="size-6 animate-spin text-[#00c2cb]" />
+              <span className="text-xs font-medium">Checking campus session...</span>
+            </div>
+          ) : (
             <Button
-              id="send-otp-button"
-              type="submit"
+              id="google-signin-button"
+              type="button"
               fullWidth
               isLoading={isSubmitting}
-              rightIcon={<ArrowRight className="size-4" />}
+              onClick={handleGoogleSignIn}
+              className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 dark:border-slate-600 shadow-md py-3 font-semibold"
+              leftIcon={!isSubmitting ? <GoogleLogoIcon /> : undefined}
             >
-              Send Verification OTP
+              {isSubmitting ? "Signing in with Google..." : "Sign in with Google"}
             </Button>
+          )}
 
-            {/* Test Credentials Quick-Fill Chips for Evaluator */}
-            <div className="pt-2">
-              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">
-                Quick Test Credentials (Pre-registered):
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setIdentifier("21BCE1042")}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-left text-slate-800 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700 dark:text-slate-200 transition-colors flex items-center justify-between"
-                >
-                  <span className="font-mono font-medium">21BCE1042</span>
-                  <span className="text-[11px] text-sky-600 dark:text-sky-400 font-medium">Arjun S.</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIdentifier("9876543210")}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-left text-slate-800 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700 dark:text-slate-200 transition-colors flex items-center justify-between"
-                >
-                  <span className="font-mono font-medium">9876543210</span>
-                  <span className="text-[11px] text-sky-600 dark:text-sky-400 font-medium">Phone</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIdentifier("21BCE1088")}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-left text-slate-800 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700 dark:text-slate-200 transition-colors flex items-center justify-between"
-                >
-                  <span className="font-mono font-medium">21BCE1088</span>
-                  <span className="text-[11px] text-sky-600 dark:text-sky-400 font-medium">Priya P.</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIdentifier("22BCE1984")}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-left text-slate-800 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700 dark:text-slate-200 transition-colors flex items-center justify-between"
-                >
-                  <span className="font-mono font-medium">22BCE1984</span>
-                  <span className="text-[11px] text-sky-600 dark:text-sky-400 font-medium">Rohan V.</span>
-                </button>
-              </div>
-            </div>
+          <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 text-xs text-slate-600 dark:text-slate-300 text-center space-y-1">
+            <p className="font-semibold text-slate-800 dark:text-sky-200">
+              College Google Account Required
+            </p>
+            <p>
+              Select your <span className="font-mono font-semibold text-sky-700 dark:text-sky-300">@{COLLEGE_DOMAIN}</span> Google account to enter campus. Personal Gmail accounts are rejected.
+            </p>
+          </div>
 
-            <div className="pt-2 text-center text-xs text-slate-600 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                Protected by reCAPTCHA & Firebase Auth
-              </span>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp} className="space-y-5">
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
-                    Enter 6-digit Code
-                  </label>
-                  {matchedStudent && (
-                    <span className="text-[11px] text-sky-600 dark:text-sky-400 font-medium flex items-center gap-1 mt-0.5">
-                      <UserCheck className="size-3" />
-                      {matchedStudent.name} ({matchedStudent.phone})
-                    </span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep("phone");
-                    setError(null);
-                  }}
-                  className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-medium"
-                >
-                  Change ID / Phone
-                </button>
-              </div>
-
-              {/* 6 OTP boxes with auto-advance and paste support */}
-              <div className="grid grid-cols-6 gap-2 sm:gap-2.5" onPaste={handleOtpPaste}>
-                {otp.map((digit, idx) => (
-                  <input
-                    key={idx}
-                    ref={(el) => {
-                      otpInputsRef.current[idx] = el;
-                    }}
-                    id={`otp-input-${idx}`}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={digit}
-                    onChange={(e) => handleOtpChange(idx, e.target.value)}
-                    onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                    className="size-11 sm:size-12 rounded-xl text-center font-bold text-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1d4ed8] focus:border-transparent transition-all shadow-inner"
-                    aria-label={`OTP digit ${idx + 1}`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <Button
-              id="verify-login-button"
-              type="submit"
-              fullWidth
-              isLoading={isSubmitting}
-              leftIcon={<KeyRound className="size-4" />}
-            >
-              Verify & Enter Campus
-            </Button>
-
-            {/* Resend Cooldown (Requirement 2) */}
-            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 pt-1">
-              <span>Didn't receive code?</span>
-              <button
-                type="button"
-                id="resend-otp-button"
-                disabled={cooldown > 0 || isSubmitting}
-                onClick={handleResend}
-                className="font-medium text-sky-600 dark:text-sky-400 disabled:opacity-50 disabled:cursor-not-allowed hover:underline flex items-center gap-1"
-              >
-                <RefreshCw className={`size-3 ${cooldown > 0 ? "animate-spin" : ""}`} />
-                <span>{cooldown > 0 ? `Resend in ${cooldown}s` : "Resend OTP"}</span>
-              </button>
-            </div>
-          </form>
-        )}
+          <div className="pt-1 text-center text-xs text-slate-600 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              Secured by Firebase Google Authentication
+            </span>
+          </div>
+        </div>
       </Card>
     </div>
   );

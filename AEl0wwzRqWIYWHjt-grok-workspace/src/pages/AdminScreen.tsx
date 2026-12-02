@@ -34,6 +34,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useBikesStore } from "@/store/useBikesStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { useUIStore } from "@/store/useUIStore";
+import { callForceReleaseStand } from "@/services/lockService";
 import {
   parseStudentCsv,
   bulkRegisterStudents,
@@ -52,7 +53,7 @@ interface AdminScreenProps {
 }
 
 export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
-  const { user, setUser } = useAuthStore();
+  const { user } = useAuthStore();
   const {
     stands,
     updateStandStatus,
@@ -97,8 +98,8 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
 
   const stats = useMemo(() => getOccupancyStats(), [stands, getOccupancyStats]);
 
-  // If user is not an admin, show Access Denied guard with convenient switch
-  if (user?.role !== "admin") {
+  // Access guard: requires Firebase custom claim admin === true
+  if (!user?.isAdmin && user?.role !== "admin") {
     return (
       <div className="relative min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4 pb-24 animate-fade-in text-slate-100">
         <Card className="max-w-md w-full p-8 text-center bg-slate-900 border-rose-500/30 shadow-2xl space-y-4">
@@ -110,25 +111,11 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
               Admin Access Restricted
             </h2>
             <p className="text-sm text-slate-400 mt-2">
-              This portal is restricted to college security and parking administrators. Current role: <span className="font-semibold uppercase text-sky-400">{user?.role || "guest"}</span>.
+              This portal is restricted to college security and parking administrators with the verified Firebase <code className="text-sky-300">admin: true</code> custom claim.
             </p>
           </div>
           <div className="pt-2 space-y-2">
-            <Button
-              fullWidth
-              variant="primary"
-              onClick={() => {
-                if (user) {
-                  setUser({ ...user, role: "admin" });
-                  showToast("Switched to Campus Administrator role", "success");
-                }
-              }}
-              leftIcon={<ShieldCheck className="size-4" />}
-              className="bg-purple-600 hover:bg-purple-500"
-            >
-              Switch to Admin Role (Demo Mode)
-            </Button>
-            <Button fullWidth variant="ghost" onClick={() => onNavigate("/dashboard")}>
+            <Button fullWidth variant="primary" onClick={() => onNavigate("/dashboard")}>
               Return to Student Dashboard
             </Button>
           </div>
@@ -151,11 +138,14 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
   // Occupied stands (active sessions)
   const occupiedStands = stands.filter((s) => s.status === "occupied");
 
-  // Force-release handler
-  const handleForceRelease = (standId: string) => {
-    forceReleaseStand(standId);
-    forceReleaseSession(standId);
-    showToast(`Stand ${standId} has been force-released and is now available`, "success");
+  // Force-release handler (delegates to admin-protected Cloud Function)
+  const handleForceRelease = async (standId: string) => {
+    const res = await callForceReleaseStand(standId);
+    if (res.success) {
+      showToast(res.message || `Stand ${standId} has been force-released and is now available`, "success");
+    } else {
+      showToast(res.error || "Permission denied: admin custom claim required.", "error");
+    }
   };
 
   // Toggle Maintenance handler
@@ -212,7 +202,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
 
   // Download sample CSV
   const handleDownloadSample = () => {
-    const sample = `name,collegeId,phone,role\nRahul Sen,21BCE2001,+919876543220,student\nAnanya Rao,21BCE2002,+919876543221,student\nVikram Singh,21BCE2003,+919876543222,student\nCampus Security Head,ADMIN02,+919876543298,admin`;
+    const sample = `name,collegeId,phone,role\nStudent One,25BCE10001,+919000000001,student\nStudent Two,25BCE10002,+919000000002,student`;
     const blob = new Blob([sample], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

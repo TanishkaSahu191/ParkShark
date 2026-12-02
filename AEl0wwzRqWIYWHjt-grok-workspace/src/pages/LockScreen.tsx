@@ -265,7 +265,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
         activeToken,
         duration,
         pinCode,
-        user?.uid || user?.collegeId || "student-user"
+        user?.uid || ""
       );
 
       if (res.success) {

@@ -5,16 +5,16 @@ import { calculateDistance2D, findNearestAvailableStand } from "../utils/distanc
 import { generateStandToken, createStandQRPayload, parseAndVerifyQRPayload } from "../utils/qr.ts";
 
 function hashPin(pin: string, salt: string): string {
-  return crypto.createHmac("sha256", salt).update(pin).digest("hex");
+  return crypto.scryptSync(pin, salt, 64).toString("hex");
 }
 
 /**
  * End-to-End Headless Multi-Step Flow Simulator
- * Tests the entire user journey: Login -> Locate Stand -> Lock -> Timer -> Unlock
+ * Tests the entire user journey: Google College Login -> Locate Stand -> Lock -> Timer -> Unlock
  */
 describe("Phase 8 Requirement 4: End-to-End Simulation Test (Full Flow)", () => {
   // Shared state across the student lifecycle
-  let authenticatedUser: { uid: string; collegeId: string; name: string } | null = null;
+  let authenticatedUser: { uid: string; email: string; rollNumber: string; name: string } | null = null;
   let targetStandId: string = "AB1-01";
   let activeSession: {
     id: string;
@@ -28,25 +28,26 @@ describe("Phase 8 Requirement 4: End-to-End Simulation Test (Full Flow)", () => 
     status: "active" | "completed";
   } | null = null;
 
-  test("Step 1: Student Login with Pre-registered College ID", () => {
-    const whitelist = [
-      { id: "21BCE1042", name: "Arjun S.", phone: "9876543210" },
-      { id: "21BCE1088", name: "Priya P.", phone: "9876543211" },
-    ];
+  test("Step 1: Student Login with Verified College Google Account", () => {
+    const googleUser = {
+      uid: "usr_tanishka_google",
+      email: "tanishka.25bce10056@vitbhopal.ac.in",
+      emailVerified: true,
+      name: "Tanishka Sahu",
+    };
 
-    const inputId = "21BCE1042";
-    const student = whitelist.find((s) => s.id === inputId);
-    assert.ok(student, "Pre-registered student should be found in admissions directory");
+    assert.strictEqual(googleUser.emailVerified, true, "Email must be verified");
+    assert.ok(googleUser.email.endsWith("@vitbhopal.ac.in"), "Email must use @vitbhopal.ac.in");
 
-    // Simulate OTP verification
-    const enteredOtp = "123456";
-    const expectedOtp = "123456";
-    assert.strictEqual(enteredOtp, expectedOtp, "Test OTP code must match");
+    const rollMatch = googleUser.email.split("@")[0].match(/([0-9]{2}[A-Za-z]{2,4}[0-9]{4,5})/);
+    const rollNumber = rollMatch ? rollMatch[1].toUpperCase() : "";
+    assert.strictEqual(rollNumber, "25BCE10056");
 
     authenticatedUser = {
-      uid: "usr_21bce1042_fb",
-      collegeId: student.id,
-      name: student.name,
+      uid: googleUser.uid,
+      email: googleUser.email,
+      rollNumber,
+      name: googleUser.name,
     };
 
     assert.ok(authenticatedUser.uid, "Student successfully authenticated");

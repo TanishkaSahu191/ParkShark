@@ -35,10 +35,18 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
           </span>
         </button>
 
-        {/* User Greeting & Status (Requirement 5) */}
+        {/* User Greeting & Avatar */}
         <div className="flex items-center gap-3">
           {isAuthenticated && user && (
             <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
+              {user.photoURL && (
+                <img
+                  src={user.photoURL}
+                  alt={user.name}
+                  referrerPolicy="no-referrer"
+                  className="size-7 rounded-full object-cover border border-sky-400/50 shadow-sm"
+                />
+              )}
               <span id="user-greeting" className="font-semibold text-sky-600 dark:text-sky-200 max-w-[160px] truncate">
                 Hi, {user.name}
               </span>
@@ -126,15 +134,17 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
           {/* Auth Button */}
           {isAuthenticated ? (
             <button
-              onClick={() => {
-                logout();
+              id="logout-button"
+              onClick={async () => {
+                await logout();
                 onNavigateRoute?.("/login");
               }}
               title="Logout"
               aria-label="Logout"
-              className="p-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
             >
-              <LogOut className="size-4.5" />
+              <LogOut className="size-4" />
+              <span className="hidden md:inline">Logout</span>
             </button>
           ) : (
             <button

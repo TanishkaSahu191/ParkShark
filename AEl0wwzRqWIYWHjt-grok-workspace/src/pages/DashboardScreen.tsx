@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
-  Shield,
   ArrowRight,
   Sparkles,
   MapPin,
@@ -26,7 +25,6 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useSessionStore, type ActivityType } from "@/store/useSessionStore";
-import { useUIStore } from "@/store/useUIStore";
 import { useComplaintStore, CATEGORY_LABELS } from "@/store/useComplaintStore";
 
 interface DashboardScreenProps {
@@ -34,18 +32,15 @@ interface DashboardScreenProps {
 }
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) => {
-  const { user, setUser } = useAuthStore();
+  const { user } = useAuthStore();
   const { activeSession, history, activities } = useSessionStore();
-  const { showToast } = useUIStore();
   const { complaints } = useComplaintStore();
 
-  const studentComplaints = complaints.filter((c) =>
-    user?.role === "admin"
-      ? true
-      : user?.collegeId
-      ? c.studentId.toLowerCase() === user.collegeId.toLowerCase()
-      : false
-  );
+  const studentComplaints = complaints.filter((c) => {
+    if (user?.isAdmin || user?.role === "admin") return true;
+    const myId = (user?.rollNumber || user?.collegeId || user?.uid || "").toLowerCase();
+    return myId ? c.studentId.toLowerCase() === myId : false;
+  });
 
   // Live timer for current session card
   const [timeLeftMs, setTimeLeftMs] = useState(0);
@@ -89,14 +84,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
     if (newPage >= 1 && newPage <= totalPages) {
       setCurrentPage(newPage);
     }
-  };
-
-  // Toggle user role between student and admin for testing
-  const handleToggleRole = () => {
-    if (!user) return;
-    const newRole = user.role === "admin" ? "student" : "admin";
-    setUser({ ...user, role: newRole });
-    showToast(`Switched user role to ${newRole.toUpperCase()}`, "info");
   };
 
   const totalCompletedRides = history.filter((h) => h.status === "completed").length;
@@ -145,9 +132,18 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
       <Card className="p-6 shadow-xl border-slate-200 dark:border-white/20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="size-16 rounded-2xl bg-gradient-to-tr from-[#1d4ed8] via-[#0284c7] to-[#00c2cb] text-white flex items-center justify-center font-bold text-2xl shadow-lg shadow-blue-500/25">
-              {user?.name?.[0] || "S"}
-            </div>
+            {user?.photoURL ? (
+              <img
+                src={user.photoURL}
+                alt={user.name}
+                referrerPolicy="no-referrer"
+                className="size-16 rounded-2xl object-cover border-2 border-sky-400/50 shadow-lg"
+              />
+            ) : (
+              <div className="size-16 rounded-2xl bg-gradient-to-tr from-[#1d4ed8] via-[#0284c7] to-[#00c2cb] text-white flex items-center justify-center font-bold text-2xl shadow-lg shadow-blue-500/25">
+                {user?.name?.[0] || "S"}
+              </div>
+            )}
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-xl font-bold font-display text-slate-900 dark:text-white">
@@ -155,36 +151,26 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                 </h1>
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
-                    user?.role === "admin"
+                    user?.isAdmin || user?.role === "admin"
                       ? "bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700/60"
                       : "bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-800"
                   }`}
                 >
-                  {user?.role === "admin" ? "Campus Admin" : "Student"}
+                  {user?.isAdmin || user?.role === "admin" ? "Campus Admin" : "Student"}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2">
                 <span>
-                  College ID: <span className="font-semibold text-slate-800 dark:text-slate-200">{user?.collegeId || "21BCE1042"}</span>
+                  Roll No: <span className="font-semibold text-slate-800 dark:text-slate-200">{user?.rollNumber || "Not set"}</span>
                 </span>
                 <span>&bull;</span>
-                <span>{user?.phone || "+91 9876543210"}</span>
+                <span>{user?.email || "Not signed in"}</span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Quick Role Switcher for Evaluator Convenience */}
-            <button
-              onClick={handleToggleRole}
-              title="Toggle role for testing"
-              className="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center gap-1.5"
-            >
-              <Shield className="size-3.5 text-amber-500 dark:text-amber-400" />
-              <span>Role: {user?.role === "admin" ? "Admin" : "Student"}</span>
-            </button>
-
-            {user?.role === "admin" ? (
+            {user?.isAdmin || user?.role === "admin" ? (
               <Button
                 size="sm"
                 variant="primary"

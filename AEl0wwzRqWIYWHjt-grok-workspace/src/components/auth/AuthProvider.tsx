@@ -1,22 +1,27 @@
 import React, { useEffect } from "react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "@/services/firebase";
-import { syncUserProfile } from "@/services/authService";
+import {
+  isCollegeEmail,
+  syncGoogleUserProfile,
+  NON_COLLEGE_EMAIL_ERROR,
+} from "@/services/authService";
 import { useAuthStore } from "@/store/useAuthStore";
+import { useUIStore } from "@/store/useUIStore";
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { setUser, setLoading } = useAuthStore();
+  const { showToast } = useUIStore();
 
   useEffect(() => {
     let settled = false;
 
-    // Safety timeout: If Firebase auth listener takes longer than 500ms, release loading gate
     const safetyTimer = setTimeout(() => {
       if (!settled) {
         settled = true;
         setLoading(false);
       }
-    }, 500);
+    }, 1500);
 
     let unsubscribe: () => void = () => {};
 
@@ -26,30 +31,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         async (fbUser) => {
           settled = true;
           clearTimeout(safetyTimer);
+
           if (fbUser) {
+            // Strictly reject non-college or unverified accounts even across refreshes
+            if (!fbUser.email || !isCollegeEmail(fbUser.email) || fbUser.emailVerified === false) {
+              await signOut(auth).catch(() => {});
+              setUser(null);
+              showToast(NON_COLLEGE_EMAIL_ERROR, "error");
+              return;
+            }
+
             try {
-              const profile = await syncUserProfile(fbUser);
+              const tokenResult = await fbUser.getIdTokenResult();
+              const isAdminClaim = tokenResult.claims?.admin === true;
+              const profile = await syncGoogleUserProfile(fbUser, isAdminClaim);
               setUser(profile);
             } catch (err) {
-              console.warn("[AuthProvider] Profile synchronization fallback:", err);
-              setUser({
-                uid: fbUser.uid,
-                name: "Arjun Sharma",
-                collegeId: "21BCE1042",
-                phone: fbUser.phoneNumber || "+919876543210",
-                role: "student",
-                createdAt: Date.now(),
-              });
+              console.warn("[AuthProvider] Profile synchronization error:", err);
+              setUser(null);
             }
           } else {
-            // Only clear user if no local storage cache
-            const hasLocalCache =
-              typeof window !== "undefined" && !!localStorage.getItem("parkshark_auth_user");
-            if (!hasLocalCache) {
-              setUser(null);
-            } else {
-              setLoading(false);
-            }
+            setUser(null);
           }
         },
         (error) => {
@@ -70,7 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearTimeout(safetyTimer);
       unsubscribe();
     };
-  }, [setUser, setLoading]);
+  }, [setUser, setLoading, showToast]);
 
   return <>{children}</>;
 };

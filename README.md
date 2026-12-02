@@ -224,17 +224,25 @@ npm run typecheck
 
 ---
 
-##  Testing & Pre-Registered Credentials
+## 🔐 Google Authentication & Local Emulator Testing
 
-To make evaluation effortless without requiring live SMS delivery, ParkShark includes pre-seeded student whitelist records with instant quick-fill buttons on the login screen:
+ParkShark uses **Firebase Google Sign-In** restricted strictly to verified `@vitbhopal.ac.in` accounts (set via `VITE_COLLEGE_DOMAIN` / `COLLEGE_DOMAIN`). Personal Gmail or unverified accounts are rejected on both the frontend and backend.
 
-| Student Name | College ID | Registered Mobile | Test OTP Code | Default Role |
-| :--- | :--- | :--- | :--- | :--- |
-| **Arjun S.** | `21BCE1042` | `9876543210` | `123456` | Student |
-| **Priya P.** | `21BCE1088` | `9876543211` | `123456` | Student |
-| **Rohan V.** | `22BCE1984` | `9876543212` | `123456` | Student |
+### Assigning Admin Privileges (`scripts/setAdmin.js`)
+Admin access is granted exclusively through Firebase custom claims (`admin: true`):
+```bash
+node scripts/setAdmin.js admin.name@vitbhopal.ac.in
+```
 
-> **Pro Tip**: To test administrator features (such as Stand Force-Release, 3D Heatmap Toggle, CSV Student Bulk Uploader, or Complaint Resolution), navigate to the **Dashboard** and tap the **Role: Student / Admin** switcher button in the top profile card, or navigate directly to `/admin`.
+### Testing Login Locally with Firebase Emulator
+1. Set `VITE_USE_FIREBASE_EMULATOR=true` in `.env.local`.
+2. Start the Firebase Emulator Suite (`firebase emulators:start`) and run `npm run dev`.
+3. Click **Sign in with Google** on `/login` and add/select a test `@vitbhopal.ac.in` Google account in the Auth Emulator popup.
+4. To test Admin features locally:
+   ```bash
+   FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=parkshark-vit node scripts/setAdmin.js your.name@vitbhopal.ac.in
+   ```
+   Then log out and sign back in so Firebase refreshes the custom claims in your ID token.
 
 ---
 
@@ -256,10 +264,11 @@ To make evaluation effortless without requiring live SMS delivery, ParkShark inc
 
 ##  Security Architecture
 
-1. **Anti-Tampering Hash Model**: Bicycle security PINs are never saved in plain text. PINs are salted with individual stand IDs and converted to SHA-256 hashes before Firestore persistence.
+1. **Anti-Tampering Scrypt PIN Hashing**: Bicycle 4-digit security PINs are never saved in plain text. New sessions use Node `crypto.scryptSync` with a unique per-user salt (`${userId}:${randomBytes}`) and constant-time comparison (`crypto.timingSafeEqual`).
+   - *Migrating Legacy HMAC-SHA256 PINs*: Sessions created prior to the upgrade carry `pinAlgo: "hmac-sha256"` (or omit `pinAlgo`). `verifyPinHash()` inspects `session.pinAlgo`, verifies legacy HMAC-SHA256 hashes cleanly during active unlock, and all subsequent locks/new sessions automatically use `pinAlgo: "scrypt"`. Once all pre-upgrade sessions complete or expire, the legacy branch can be removed safely.
 2. **Race-Condition Safe Transactions**: All parking lock acquisitions use Firestore isolated transactions (`runTransaction`) which atomically check slot availability prior to committing. If two students tap "Lock Here" on the same millisecond, the second student's attempt is rejected gracefully with an immediate reroute suggestion.
 3. **Brute-Force Rate Limiting**: If an unauthorized party tries guessing a 4-digit unlock PIN, attempts are tracked locally and cloud-side. After 5 consecutive failures, a 5-minute security lockout is applied.
-4. **Whitelist Enrollment Guard**: Only students whose College IDs or phone numbers exist in the verified institutional database can authenticate, preventing external spam accounts.
+4. **Domain & Server-Side Verification**: Every Cloud Function calls `requireCollegeUser(request)` (and admin callables call `requireAdmin(request)`), while `firestore.rules` enforces `isCollegeUser()` so non-college or unverified accounts are rejected at both layers.
 
 ---
 

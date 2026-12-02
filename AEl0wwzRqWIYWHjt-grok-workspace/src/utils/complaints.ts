@@ -86,10 +86,10 @@ export const CATEGORY_LABELS: Record<
 
 export const INITIAL_COMPLAINTS: Complaint[] = [
   {
-    id: "CMP-2026-1042",
-    studentId: "21BCE1042",
-    studentName: "Arjun Sharma",
-    studentPhone: "+91 9876543210",
+    id: "CMP-2026-001",
+    studentId: "CAMPUS-SAMPLE-1",
+    studentName: "Sample Student A",
+    studentPhone: "sample.a@vitbhopal.ac.in",
     standId: "AB1-12",
     building: "AB1",
     category: "qr_damaged",
@@ -105,10 +105,10 @@ export const INITIAL_COMPLAINTS: Complaint[] = [
     resolvedAt: Date.now() - 12 * 3600 * 1000,
   },
   {
-    id: "CMP-2026-1088",
-    studentId: "21BCE1088",
-    studentName: "Priya Patel",
-    studentPhone: "+91 9876543211",
+    id: "CMP-2026-002",
+    studentId: "CAMPUS-SAMPLE-2",
+    studentName: "Sample Student B",
+    studentPhone: "sample.b@vitbhopal.ac.in",
     standId: "AB2-08",
     building: "AB2",
     category: "lock_jammed",

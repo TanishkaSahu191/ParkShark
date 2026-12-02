@@ -106,9 +106,9 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
     setFormErrors([]);
 
     const input = {
-      studentId: user?.collegeId || "21BCE1042",
-      studentName: user?.name || "Student User",
-      studentPhone: user?.phone || "+91 9876543210",
+      studentId: user?.rollNumber || user?.collegeId || user?.uid || "",
+      studentName: user?.name || "VIT Bhopal Student",
+      studentPhone: user?.email || "",
       standId: selectedStandId.trim() || undefined,
       category,
       priority,
@@ -504,12 +504,12 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
                 <ShieldCheck className="size-4 text-emerald-500 dark:text-emerald-400" />
                 <span className="text-slate-600 dark:text-slate-400">Filing As Registered Student:</span>
                 <span className="font-semibold text-slate-900 dark:text-white font-mono">
-                  {user?.collegeId || "21BCE1042"}
+                  {user?.rollNumber || user?.collegeId || "Pending"}
                 </span>
-                <span className="text-slate-500">({user?.name || "Arjun Sharma"})</span>
+                <span className="text-slate-500">({user?.name || "Student"})</span>
               </div>
               <span className="text-slate-600 dark:text-slate-400 font-mono text-[11px]">
-                Phone: {user?.phone || "+91 9876543210"}
+                {user?.email || "Verified College Account"}
               </span>
             </div>
 

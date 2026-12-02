@@ -13,7 +13,7 @@ interface AdminQrCodesScreenProps {
 }
 
 export const AdminQrCodesScreen: React.FC<AdminQrCodesScreenProps> = ({ onNavigate }) => {
-  const { user, setUser } = useAuthStore();
+  const { user } = useAuthStore();
   const { stands } = useBikesStore();
   const { showToast } = useUIStore();
 
@@ -21,8 +21,8 @@ export const AdminQrCodesScreen: React.FC<AdminQrCodesScreenProps> = ({ onNaviga
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Access Guard: only enabled for administrators
-  if (user?.role !== "admin") {
+  // Access Guard: only enabled for administrators with Firebase custom claim admin === true
+  if (!user?.isAdmin && user?.role !== "admin") {
     return (
       <div className="relative min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4 pb-24 animate-fade-in text-slate-100">
         <Card className="max-w-md w-full p-8 text-center bg-slate-900 border-rose-500/30 shadow-2xl space-y-4">
@@ -34,25 +34,11 @@ export const AdminQrCodesScreen: React.FC<AdminQrCodesScreenProps> = ({ onNaviga
               Admin Access Restricted
             </h2>
             <p className="text-sm text-slate-400 mt-2">
-              The Stand QR Codes Printing Utility is restricted to campus administrators and facility staff. Current role: <span className="font-semibold uppercase text-sky-400">{user?.role || "guest"}</span>.
+              The Stand QR Codes Printing Utility is restricted to campus administrators with verified Firebase <code className="text-sky-300">admin</code> privileges.
             </p>
           </div>
           <div className="pt-2 space-y-2">
-            <Button
-              fullWidth
-              variant="primary"
-              onClick={() => {
-                if (user) {
-                  setUser({ ...user, role: "admin" });
-                  showToast("Switched to Campus Administrator role", "success");
-                }
-              }}
-              leftIcon={<ShieldCheck className="size-4" />}
-              className="bg-purple-600 hover:bg-purple-500"
-            >
-              Switch to Admin Role (Demo Mode)
-            </Button>
-            <Button fullWidth variant="ghost" onClick={() => onNavigate("/dashboard")}>
+            <Button fullWidth variant="primary" onClick={() => onNavigate("/dashboard")}>
               Return to Student Dashboard
             </Button>
           </div>

@@ -8,8 +8,66 @@ if (!admin.apps.length) {
 }
 export const db = admin.firestore();
 
+const COLLEGE_DOMAIN = (process.env.COLLEGE_DOMAIN || "vitbhopal.ac.in").trim().toLowerCase();
 const QR_SECRET_KEY = "PARKSHARK_VIT_STAND_SECURE_TOKEN_2026";
 const STAND_ID_REGEX = /^AB[1-3]-(0[1-9]|[1-4][0-9]|50)$/;
+
+export interface VerifiedCollegeCaller {
+  uid: string;
+  email: string;
+  isAdmin: boolean;
+}
+
+/**
+ * Reusable server-side guard (never trust client-side email/role checks alone).
+ * Rejects any caller unless:
+ *  1. request.auth exists
+ *  2. request.auth.token.email_verified === true
+ *  3. request.auth.token.email ends with @COLLEGE_DOMAIN
+ */
+export function requireCollegeUser(request: any): VerifiedCollegeCaller {
+  const authCtx = request?.auth;
+  if (!authCtx || !authCtx.uid) {
+    throw new HttpsError("unauthenticated", "Authentication required. Please sign in with Google.");
+  }
+
+  const token = authCtx.token || {};
+  if (token.email_verified !== true) {
+    throw new HttpsError(
+      "permission-denied",
+      "Your college email address must be verified before using ParkShark."
+    );
+  }
+
+  const email = typeof token.email === "string" ? token.email.trim().toLowerCase() : "";
+  if (!email.endsWith(`@${COLLEGE_DOMAIN}`)) {
+    throw new HttpsError(
+      "permission-denied",
+      `Please use your college email (@${COLLEGE_DOMAIN}).`
+    );
+  }
+
+  return {
+    uid: authCtx.uid,
+    email,
+    isAdmin: token.admin === true,
+  };
+}
+
+/**
+ * Reusable admin guard built on top of requireCollegeUser.
+ * Requires Firebase custom claim `admin === true` set via scripts/setAdmin.js.
+ */
+export function requireAdmin(request: any): VerifiedCollegeCaller {
+  const caller = requireCollegeUser(request);
+  if (!caller.isAdmin) {
+    throw new HttpsError(
+      "permission-denied",
+      "Administrator privileges (admin custom claim) are required for this action."
+    );
+  }
+  return caller;
+}
 
 /**
  * In-memory sliding window rate limiter for Cloud Functions callable requests
@@ -63,20 +121,54 @@ export function verifyStandToken(standId: string, token: string): boolean {
 }
 
 /**
- * Helper to hash 4-digit PIN with salt
+ * Generate a unique per-user cryptographic salt combining userId + 16 random bytes.
  */
-export function hashPin(pin: string, salt: string): string {
-  return crypto.createHmac("sha256", salt).update(pin).digest("hex");
+export function createPerUserSalt(userId: string): string {
+  return `${userId}:${crypto.randomBytes(16).toString("hex")}`;
 }
 
 /**
- * Health check callable function for validating functions emulator connectivity
+ * Hash 4-digit parking PIN using memory-hard Node crypto.scryptSync with per-user salt.
+ */
+export function hashPin(pin: string, salt: string): string {
+  return crypto.scryptSync(pin, salt, 64).toString("hex");
+}
+
+/**
+ * Verify a 4-digit parking PIN.
+ * Migration note: Existing sessions created before the scrypt upgrade carry
+ * `pinAlgo: "hmac-sha256"` (or omit `pinAlgo`). This verifier supports both
+ * formats cleanly during unlock while all new locks use `pinAlgo: "scrypt"`.
+ */
+export function verifyPinHash(
+  pin: string,
+  salt: string,
+  storedHash: string,
+  pinAlgo: string = "hmac-sha256"
+): boolean {
+  if (!salt || !storedHash) return false;
+
+  const candidateHex =
+    pinAlgo === "scrypt"
+      ? hashPin(pin, salt)
+      : crypto.createHmac("sha256", salt).update(pin).digest("hex");
+
+  const a = Buffer.from(candidateHex, "hex");
+  const b = Buffer.from(storedHash, "hex");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Health check callable function (requires verified college Google user)
  */
 export const checkHealth = onCall({ cors: true }, async (request) => {
+  const caller = requireCollegeUser(request);
   return {
     status: "ok",
     timestamp: new Date().toISOString(),
-    callerUid: request.auth?.uid || null,
+    callerUid: caller.uid,
+    isAdmin: caller.isAdmin,
   };
 });
 
@@ -85,30 +177,21 @@ export interface LockBicycleRequest {
   token: string;
   hours: number;
   code: string;
-  userId?: string;
 }
 
 /**
- * Requirement 6: Callable Cloud Function lockBicycle(standId, token, hours, code)
- * Runs in a strict Firestore transaction:
- * 1. Verifies token
- * 2. Verifies stand is available
- * 3. Verifies user has no active session
- * 4. Hashes 4-digit code with cryptographic salt
- * 5. Creates the session document
- * 6. Sets the stand to occupied
- * 7. Writes an activity log entry
- * 8. Returns the session
+ * Callable Cloud Function lockBicycle(standId, token, hours, code)
+ * Runs in a strict Firestore transaction after verifying verified college Google auth.
  */
 export const lockBicycle = onCall({ cors: true }, async (request) => {
   verifyAppCheck(request);
+  const caller = requireCollegeUser(request);
 
   const data = request.data as LockBicycleRequest;
   const { standId, token, hours, code } = data || {};
 
-  // Rate limiting per user / IP: 5 lock attempts per minute
-  const clientKey = request.auth?.uid || (request as any).rawRequest?.ip || data?.userId || "anonymous";
-  checkRateLimit(`lock_${clientKey}`, 5, 60000);
+  // Rate limiting per verified uid: 5 lock attempts per minute
+  checkRateLimit(`lock_${caller.uid}`, 5, 60000);
 
   // Validate parameters
   if (!standId || typeof standId !== "string" || !STAND_ID_REGEX.test(standId)) {
@@ -129,7 +212,7 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
     throw new HttpsError("permission-denied", "Invalid stand QR verification token");
   }
 
-  const userId = request.auth?.uid || data.userId || "student-guest-user";
+  const userId = caller.uid;
 
   // Execute in a transaction to prevent race conditions
   return await db.runTransaction(async (transaction) => {
@@ -161,8 +244,8 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
       );
     }
 
-    // 4. Hash code with salt
-    const salt = crypto.randomBytes(16).toString("hex");
+    // 4. Hash 4-digit code with scrypt + per-user salt
+    const salt = createPerUserSalt(userId);
     const hashedPin = hashPin(code, salt);
 
     // 5. Create session
@@ -176,6 +259,7 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
     const sessionRecord = {
       id: sessionRef.id,
       userId,
+      userEmail: caller.email,
       standId,
       building,
       slot,
@@ -185,6 +269,7 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
       status: "active",
       hashedPin,
       salt,
+      pinAlgo: "scrypt",
       notified10min: false,
       createdAt: now,
     };
@@ -233,21 +318,19 @@ export interface UnlockBicycleRequest {
 }
 
 /**
- * Phase 6 Requirement 4: Callable function unlockBicycle(sessionId, code)
- * 1. Checks 5-attempt rate limit and 5-minute lockout.
- * 2. Verifies hash with cryptographic salt.
- * 3. Completes session, frees the stand, and logs activity in an atomic transaction.
- * 4. Returns exact success message: "Bicycle unlocked successfully! Stand <standId> is now available."
+ * Callable function unlockBicycle(sessionId, code)
+ * Verifies college user identity, session ownership (or admin claim),
+ * 5-attempt lockout, and scrypt (or legacy hmac-sha256) PIN hash.
  */
 export const unlockBicycle = onCall({ cors: true }, async (request) => {
   verifyAppCheck(request);
+  const caller = requireCollegeUser(request);
 
   const data = request.data as UnlockBicycleRequest;
   const { sessionId, code } = data || {};
 
-  // Rate limiting per user / IP: max 10 unlock attempts per minute
-  const clientKey = request.auth?.uid || (request as any).rawRequest?.ip || "anonymous";
-  checkRateLimit(`unlock_${clientKey}`, 10, 60000);
+  // Rate limiting per user: max 10 unlock attempts per minute
+  checkRateLimit(`unlock_${caller.uid}`, 10, 60000);
 
   if (!sessionId || typeof sessionId !== "string" || sessionId.length < 3 || sessionId.length > 128) {
     throw new HttpsError("invalid-argument", "Missing or invalid sessionId");
@@ -267,6 +350,10 @@ export const unlockBicycle = onCall({ cors: true }, async (request) => {
     }
 
     const session = sessionDoc.data()!;
+    if (session.userId !== caller.uid && !caller.isAdmin) {
+      throw new HttpsError("permission-denied", "You can only unlock your own bicycle session.");
+    }
+
     if (session.status !== "active") {
       throw new HttpsError("failed-precondition", `Session is not active (status: ${session.status})`);
     }
@@ -282,14 +369,20 @@ export const unlockBicycle = onCall({ cors: true }, async (request) => {
       };
     }
 
-    // Verify hash
-    const computedHash = hashPin(code, session.salt);
-    if (computedHash !== session.hashedPin) {
+    // Verify hash (supports upgraded scrypt and legacy hmac-sha256 sessions)
+    const isMatch = verifyPinHash(
+      code,
+      session.salt,
+      session.hashedPin,
+      session.pinAlgo || "hmac-sha256"
+    );
+
+    if (!isMatch) {
       const failedAttempts = (session.failedAttempts || 0) + 1;
       const updates: Record<string, any> = { failedAttempts };
 
       if (failedAttempts >= 5) {
-        updates.lockoutUntil = now + 5 * 60 * 1000; // 5-minute lockout
+        updates.lockoutUntil = now + 5 * 60 * 1000;
       }
 
       transaction.update(sessionRef, updates);
@@ -322,13 +415,12 @@ export const unlockBicycle = onCall({ cors: true }, async (request) => {
       updatedAt: now,
     });
 
-    // Write activity log
     const logRef = db.collection("activity_logs").doc();
     transaction.set(logRef, {
       id: logRef.id,
       type: "unlock",
       standId: session.standId,
-      userId: session.userId || "anonymous",
+      userId: session.userId || caller.uid,
       sessionId,
       timestamp: now,
     });
@@ -342,17 +434,69 @@ export const unlockBicycle = onCall({ cors: true }, async (request) => {
 });
 
 /**
- * Phase 6 Requirement 3 & 5: Scheduled Cloud Function (every 1 minute)
- * 1. Sends push notification 10 minutes before endAt (using notified10min flag to prevent duplicates).
- * 2. Marks expired sessions after endAt and frees the stand after grace period.
+ * Admin-only callable function: forceReleaseStand(standId)
+ * Requires Firebase custom claim `admin === true`.
+ */
+export const forceReleaseStand = onCall({ cors: true }, async (request) => {
+  verifyAppCheck(request);
+  const adminCaller = requireAdmin(request);
+
+  const standId = request.data?.standId as string | undefined;
+  if (!standId || typeof standId !== "string" || !STAND_ID_REGEX.test(standId)) {
+    throw new HttpsError("invalid-argument", "Missing or invalid standId");
+  }
+
+  const now = Date.now();
+  return await db.runTransaction(async (transaction) => {
+    const standRef = db.collection("stands").doc(standId);
+    const standDoc = await transaction.get(standRef);
+    if (!standDoc.exists) {
+      throw new HttpsError("not-found", `Stand ${standId} does not exist`);
+    }
+
+    const standData = standDoc.data()!;
+    if (standData.currentSessionId) {
+      const sessionRef = db.collection("sessions").doc(standData.currentSessionId);
+      transaction.update(sessionRef, {
+        status: "force-released",
+        unlockedAt: now,
+        releasedByAdminUid: adminCaller.uid,
+      });
+    }
+
+    transaction.update(standRef, {
+      status: "available",
+      currentSessionId: null,
+      updatedAt: now,
+    });
+
+    const logRef = db.collection("activity_logs").doc();
+    transaction.set(logRef, {
+      id: logRef.id,
+      type: "force_release",
+      standId,
+      userId: adminCaller.uid,
+      timestamp: now,
+    });
+
+    return {
+      success: true,
+      standId,
+      message: `Stand ${standId} force-released by administrator.`,
+    };
+  });
+});
+
+/**
+ * Scheduled Cloud Function (every 1 minute)
+ * Sends 10-min reminder and frees expired stands after grace period.
  */
 export const checkSessionExpiryAndNotifications = onSchedule("every 1 minutes", async () => {
   const now = Date.now();
-  const GRACE_PERIOD_MS = 15 * 60 * 1000; // Configurable grace period (15 minutes)
+  const GRACE_PERIOD_MS = 15 * 60 * 1000;
   const TEN_MINUTES_MS = 10 * 60 * 1000;
 
   try {
-    // 1. Check for 10-minute warning
     const warningQuery = await db
       .collection("sessions")
       .where("status", "==", "active")
@@ -364,7 +508,6 @@ export const checkSessionExpiryAndNotifications = onSchedule("every 1 minutes", 
       const timeLeft = session.endAt - now;
 
       if (timeLeft <= TEN_MINUTES_MS && timeLeft > 0) {
-        // Send FCM push notification
         if (session.fcmToken) {
           try {
             await admin.messaging().send({
@@ -383,7 +526,6 @@ export const checkSessionExpiryAndNotifications = onSchedule("every 1 minutes", 
           }
         }
 
-        // Mark as notified so notification is sent only once
         await docSnap.ref.update({
           notified10min: true,
           notifiedAt: now,
@@ -398,7 +540,6 @@ export const checkSessionExpiryAndNotifications = onSchedule("every 1 minutes", 
       }
     }
 
-    // 2. Check for expired sessions
     const expiredQuery = await db
       .collection("sessions")
       .where("status", "==", "active")
@@ -407,7 +548,6 @@ export const checkSessionExpiryAndNotifications = onSchedule("every 1 minutes", 
     for (const docSnap of expiredQuery.docs) {
       const session = docSnap.data();
       if (now >= session.endAt) {
-        // Mark session as expired
         await docSnap.ref.update({
           status: "expired",
           expiredAt: session.endAt,
@@ -422,7 +562,6 @@ export const checkSessionExpiryAndNotifications = onSchedule("every 1 minutes", 
       }
     }
 
-    // 3. Free stands after grace period has passed
     const graceQuery = await db
       .collection("sessions")
       .where("status", "==", "expired")
@@ -433,7 +572,6 @@ export const checkSessionExpiryAndNotifications = onSchedule("every 1 minutes", 
       const standReleased = session.standReleased || false;
 
       if (!standReleased && now >= session.endAt + GRACE_PERIOD_MS) {
-        // Free the stand
         await db.collection("stands").doc(session.standId).update({
           status: "available",
           currentSessionId: null,
@@ -445,7 +583,6 @@ export const checkSessionExpiryAndNotifications = onSchedule("every 1 minutes", 
           freedAt: now,
         });
 
-        // Send final notification
         if (session.fcmToken) {
           try {
             await admin.messaging().send({

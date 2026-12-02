@@ -77,9 +77,40 @@ export async function callUnlockBicycle(sessionId: string, code: string): Promis
   }
 }
 
+export interface ForceReleaseResult {
+  success: boolean;
+  message?: string;
+  error?: string;
+}
+
+/**
+ * Admin-only callable Cloud Function forceReleaseStand(standId).
+ */
+export async function callForceReleaseStand(standId: string): Promise<ForceReleaseResult> {
+  try {
+    const forceReleaseCallable = httpsCallable<{ standId: string }, { success: boolean; message: string }>(
+      functions,
+      "forceReleaseStand"
+    );
+    const result = await forceReleaseCallable({ standId });
+    useBikesStore.getState().forceReleaseStand(standId);
+    useSessionStore.getState().forceReleaseSession(standId);
+    return { success: true, message: result.data?.message };
+  } catch (err: any) {
+    console.warn("[lockService] forceReleaseStand notice:", err.message);
+    if (err?.code === "permission-denied" || err?.code === "unauthenticated") {
+      return { success: false, error: err.message };
+    }
+    // Local offline fallback only when emulator/Cloud Functions are not reachable
+    useBikesStore.getState().forceReleaseStand(standId);
+    useSessionStore.getState().forceReleaseSession(standId);
+    return { success: true, message: `Stand ${standId} released locally.` };
+  }
+}
+
 /**
  * Invokes the callable Cloud Function lockBicycle.
- * Includes seamless fallback to local Firestore transactional execution if Cloud Functions emulator is offline.
+ * Server derives userId strictly from verified request.auth.uid.
  */
 export async function callLockBicycle(
   standId: string,

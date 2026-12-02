@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 
 function hashPin(pin: string, salt: string): string {
-  return crypto.createHmac("sha256", salt).update(pin).digest("hex");
+  return crypto.scryptSync(pin, salt, 64).toString("hex");
 }
 
 class MockFirestoreUnlockStore {
