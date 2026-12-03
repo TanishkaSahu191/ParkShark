@@ -18,7 +18,6 @@ import { useUIStore } from "@/store/useUIStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { countOnlineUsers, usePresenceStore } from "@/store/usePresenceStore";
 import { extractFirstName, removeLocalPresence } from "@/services/presenceService";
-import { isEmulatorMode } from "@/services/firebase";
 
 interface HeaderProps {
   onNavigateRoute?: (route: string) => void;
@@ -75,14 +74,6 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white dark:bg-[#0b2a4a] text-slate-800 dark:text-slate-100 shadow-sm dark:shadow-md border-b border-slate-200 dark:border-[#163c63] transition-colors duration-200">
-      {isEmulatorMode && (
-        <div
-          id="header-emulator-banner"
-          className="w-full bg-amber-500 text-slate-950 text-[11px] font-extrabold tracking-wide text-center py-0.5 px-2"
-        >
-          EMULATOR MODE: fake login
-        </div>
-      )}
       <div className="w-full px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand / Logo */}
         <button

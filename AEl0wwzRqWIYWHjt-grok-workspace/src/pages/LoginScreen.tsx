@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { ShieldCheck, AlertCircle, Loader2, FlaskConical } from "lucide-react";
+import { ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useUIStore } from "@/store/useUIStore";
-import { firebaseConfigError, isEmulatorMode } from "@/services/firebase";
+import { firebaseConfigError } from "@/services/firebase";
 import {
   COLLEGE_DOMAIN,
   formatGoogleAuthError,
@@ -102,17 +102,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
             Smart Bicycle Management & 3D Campus Explorer
           </p>
         </div>
-
-        {/* Emulator Mode Banner (only rendered in dev emulator mode, never in prod or real Firebase) */}
-        {isEmulatorMode && (
-          <div
-            id="emulator-mode-banner"
-            className="mb-4 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/50 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-center gap-2 text-center"
-          >
-            <FlaskConical className="size-4 shrink-0 text-amber-500" />
-            <span>EMULATOR MODE: fake login</span>
-          </div>
-        )}
 
         {/* Missing Firebase Env Error Alert */}
         {firebaseConfigError && (
