@@ -2,6 +2,18 @@ import * as admin from "firebase-admin";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as crypto from "crypto";
+import {
+  DEFAULT_KIOSK_METADATA,
+  SCAN_SESSION_TTL_MS,
+  canAccessKioskDisplay,
+  generateLiveQrCode,
+  getConfiguredFallbackSecret,
+  getSecondsRemainingInWindow,
+  getTimeWindowIndex,
+  isValidKioskId,
+  verifyLiveQrCode,
+  type KioskId,
+} from "./liveQr";
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -172,15 +184,348 @@ export const checkHealth = onCall({ cors: true }, async (request) => {
   };
 });
 
+/**
+ * Read server-only secret for a kiosk (Google Secret Manager / env or non-client-readable kiosk_secrets).
+ * Never sent to or readable by browser clients.
+ */
+async function resolveKioskSecret(kioskId: KioskId): Promise<string> {
+  try {
+    const secretSnap = await db.collection("kiosk_secrets").doc(kioskId).get();
+    const secretVal = secretSnap.data()?.secret;
+    if (secretSnap.exists && typeof secretVal === "string" && secretVal.length >= 16) {
+      return secretVal;
+    }
+  } catch {
+    // fallback to environment config when doc does not exist yet
+  }
+  return getConfiguredFallbackSecret(kioskId, process.env);
+}
+
+/**
+ * Append audit log entry for every kiosk scan attempt (accepted or rejected).
+ */
+async function logScanAttempt(entry: {
+  kioskId: string;
+  userId: string | null;
+  email?: string | null;
+  outcome: "accepted" | "rejected" | "replay_rejected" | "rate_limited";
+  reason?: string;
+  standId?: string | null;
+}): Promise<void> {
+  try {
+    await db.collection("kiosk_scan_logs").add({
+      ...entry,
+      timestamp: Date.now(),
+    });
+  } catch (err) {
+    console.warn("[LiveQR] Failed to record scan log:", err);
+  }
+}
+
+/**
+ * Simulated Kiosk Display Feed: getLiveQr({ kioskId })
+ * Returns the current 16-hex TOTP code and seconds remaining in the 30s window.
+ * Restricted strictly to admins OR explicit emulator/demo screen mode.
+ */
+export const getLiveQr = onCall({ cors: true }, async (request) => {
+  verifyAppCheck(request);
+  const caller = requireCollegeUser(request);
+
+  if (!canAccessKioskDisplay(caller, process.env)) {
+    throw new HttpsError(
+      "permission-denied",
+      "Kiosk live QR feed is restricted to administrators or demo/emulator mode."
+    );
+  }
+
+  const kioskId = request.data?.kioskId;
+  if (!isValidKioskId(kioskId)) {
+    throw new HttpsError("invalid-argument", "Invalid kioskId (expected KIOSK-AB1, KIOSK-AB2, or KIOSK-AB3)");
+  }
+
+  const now = Date.now();
+  const defaults = DEFAULT_KIOSK_METADATA[kioskId];
+  const kioskRef = db.collection("kiosks").doc(kioskId);
+  const kioskDoc = await kioskRef.get();
+  const currentMeta = kioskDoc.exists ? kioskDoc.data()! : {};
+  const status = currentMeta.status === "offline" ? "offline" : "online";
+
+  const secret = await resolveKioskSecret(kioskId);
+  const windowIndex = getTimeWindowIndex(now);
+  const remainingSeconds = getSecondsRemainingInWindow(now);
+  const code = status === "online" ? generateLiveQrCode(secret, windowIndex) : null;
+
+  await kioskRef.set(
+    {
+      kioskId,
+      name: currentMeta.name || defaults.name,
+      row: defaults.row,
+      status,
+      lastRefreshedAt: windowIndex * 30_000,
+      updatedAt: now,
+    },
+    { merge: true }
+  );
+
+  return {
+    kioskId,
+    name: currentMeta.name || defaults.name,
+    row: defaults.row,
+    status,
+    code,
+    remainingSeconds,
+    windowIndex,
+    refreshedAt: windowIndex * 30_000,
+  };
+});
+
+/**
+ * Verify a scanned live kiosk QR code: verifyScan({ kioskId, code, standId? })
+ * 1. Verified college Google user required.
+ * 2. Per-user AND per-kiosk rate limits + full scan audit logging.
+ * 3. Validates current and previous 30s HMAC windows using crypto.timingSafeEqual.
+ * 4. Marks code as single-use in a Firestore transaction so two students cannot reuse it.
+ * 5. Creates a 2-minute pending scan session before the existing PIN step.
+ */
+export const verifyScan = onCall({ cors: true }, async (request) => {
+  verifyAppCheck(request);
+  const caller = requireCollegeUser(request);
+
+  const kioskId = request.data?.kioskId;
+  const code = request.data?.code;
+  const requestedStandId =
+    typeof request.data?.standId === "string" && STAND_ID_REGEX.test(request.data.standId)
+      ? request.data.standId
+      : null;
+
+  if (!isValidKioskId(kioskId)) {
+    throw new HttpsError("invalid-argument", "Missing or invalid kioskId");
+  }
+
+  try {
+    checkRateLimit(`scan_user_${caller.uid}`, 8, 60_000);
+    checkRateLimit(`scan_kiosk_${kioskId}`, 30, 60_000);
+  } catch (err) {
+    await logScanAttempt({
+      kioskId,
+      userId: caller.uid,
+      email: caller.email,
+      outcome: "rate_limited",
+      reason: "Too many scan attempts",
+      standId: requestedStandId,
+    });
+    throw err;
+  }
+
+  if (typeof code !== "string" || !code.trim()) {
+    await logScanAttempt({
+      kioskId,
+      userId: caller.uid,
+      email: caller.email,
+      outcome: "rejected",
+      reason: "Empty or missing QR code",
+      standId: requestedStandId,
+    });
+    throw new HttpsError("permission-denied", "QR expired, please scan again");
+  }
+
+  const now = Date.now();
+  const kioskDoc = await db.collection("kiosks").doc(kioskId).get();
+  if (kioskDoc.exists && kioskDoc.data()?.status === "offline") {
+    await logScanAttempt({
+      kioskId,
+      userId: caller.uid,
+      email: caller.email,
+      outcome: "rejected",
+      reason: "Kiosk is offline",
+      standId: requestedStandId,
+    });
+    throw new HttpsError("failed-precondition", `${kioskId} is currently offline.`);
+  }
+
+  const secret = await resolveKioskSecret(kioskId);
+  const verification = verifyLiveQrCode(secret, code, now);
+
+  if (!verification.valid || verification.matchedWindow === null) {
+    await logScanAttempt({
+      kioskId,
+      userId: caller.uid,
+      email: caller.email,
+      outcome: "rejected",
+      reason: "Invalid or expired QR code",
+      standId: requestedStandId,
+    });
+    throw new HttpsError("permission-denied", "QR expired, please scan again");
+  }
+
+  const defaults = DEFAULT_KIOSK_METADATA[kioskId];
+  const normalizedCode = code.trim().toLowerCase();
+  const usedCodeDocId = `${kioskId}_${verification.matchedWindow}_${normalizedCode}`;
+
+  if (requestedStandId && !requestedStandId.startsWith(defaults.row)) {
+    throw new HttpsError(
+      "invalid-argument",
+      `Stand ${requestedStandId} does not belong to ${defaults.row} row kiosk`
+    );
+  }
+
+  const txResult = await db.runTransaction(async (transaction) => {
+    const usedRef = db.collection("kiosk_used_codes").doc(usedCodeDocId);
+    const usedSnap = await transaction.get(usedRef);
+    if (usedSnap.exists) {
+      return { replay: true as const };
+    }
+
+    transaction.set(usedRef, {
+      kioskId,
+      windowIndex: verification.matchedWindow,
+      code: normalizedCode,
+      usedByUid: caller.uid,
+      usedAt: now,
+    });
+
+    const scanRef = db.collection("scan_sessions").doc();
+    const expiresAt = now + SCAN_SESSION_TTL_MS;
+    transaction.set(scanRef, {
+      id: scanRef.id,
+      userId: caller.uid,
+      userEmail: caller.email,
+      kioskId,
+      row: defaults.row,
+      standId: requestedStandId,
+      status: "pending_pin",
+      createdAt: now,
+      expiresAt,
+    });
+
+    return {
+      replay: false as const,
+      scanSessionId: scanRef.id,
+      expiresAt,
+    };
+  });
+
+  if (txResult.replay) {
+    await logScanAttempt({
+      kioskId,
+      userId: caller.uid,
+      email: caller.email,
+      outcome: "replay_rejected",
+      reason: "Live QR code already used once",
+      standId: requestedStandId,
+    });
+    throw new HttpsError("permission-denied", "QR expired, please scan again");
+  }
+
+  await logScanAttempt({
+    kioskId,
+    userId: caller.uid,
+    email: caller.email,
+    outcome: "accepted",
+    standId: requestedStandId,
+  });
+
+  return {
+    success: true,
+    scanSessionId: txResult.scanSessionId,
+    kioskId,
+    row: defaults.row,
+    standId: requestedStandId,
+    expiresAt: txResult.expiresAt,
+  };
+});
+
+/**
+ * Admin-only: Rotate a kiosk's server-side HMAC secret.
+ */
+export const rotateKioskSecret = onCall({ cors: true }, async (request) => {
+  verifyAppCheck(request);
+  const adminCaller = requireAdmin(request);
+
+  const kioskId = request.data?.kioskId;
+  if (!isValidKioskId(kioskId)) {
+    throw new HttpsError("invalid-argument", "Invalid kioskId");
+  }
+
+  const now = Date.now();
+  const newSecret = crypto.randomBytes(32).toString("hex");
+  const defaults = DEFAULT_KIOSK_METADATA[kioskId];
+
+  await db.collection("kiosk_secrets").doc(kioskId).set({
+    kioskId,
+    secret: newSecret,
+    rotatedAt: now,
+    rotatedByUid: adminCaller.uid,
+  });
+
+  await db.collection("kiosks").doc(kioskId).set(
+    {
+      kioskId,
+      name: defaults.name,
+      row: defaults.row,
+      status: "online",
+      rotatedAt: now,
+      lastRefreshedAt: getTimeWindowIndex(now) * 30_000,
+    },
+    { merge: true }
+  );
+
+  await db.collection("activity_logs").add({
+    type: "kiosk_secret_rotated",
+    kioskId,
+    userId: adminCaller.uid,
+    timestamp: now,
+  });
+
+  return {
+    success: true,
+    kioskId,
+    rotatedAt: now,
+    message: `Secret rotated for ${kioskId}. Previous QR codes are now invalid.`,
+  };
+});
+
+/**
+ * Admin-only: Toggle kiosk online/offline status.
+ */
+export const updateKioskStatus = onCall({ cors: true }, async (request) => {
+  verifyAppCheck(request);
+  const adminCaller = requireAdmin(request);
+
+  const kioskId = request.data?.kioskId;
+  const status = request.data?.status;
+  if (!isValidKioskId(kioskId) || (status !== "online" && status !== "offline")) {
+    throw new HttpsError("invalid-argument", "Invalid kioskId or status (online/offline)");
+  }
+
+  const now = Date.now();
+  const defaults = DEFAULT_KIOSK_METADATA[kioskId];
+  await db.collection("kiosks").doc(kioskId).set(
+    {
+      kioskId,
+      name: defaults.name,
+      row: defaults.row,
+      status,
+      updatedAt: now,
+      updatedByUid: adminCaller.uid,
+    },
+    { merge: true }
+  );
+
+  return { success: true, kioskId, status };
+});
+
 export interface LockBicycleRequest {
   standId: string;
-  token: string;
+  token?: string;
+  scanSessionId?: string;
   hours: number;
   code: string;
 }
 
 /**
  * Callable Cloud Function lockBicycle(standId, token, hours, code)
+ * Accepts either a verified `scanSessionId` from `verifyScan` OR legacy stand token.
  * Runs in a strict Firestore transaction after verifying verified college Google auth.
  */
 export const lockBicycle = onCall({ cors: true }, async (request) => {
@@ -188,7 +533,7 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
   const caller = requireCollegeUser(request);
 
   const data = request.data as LockBicycleRequest;
-  const { standId, token, hours, code } = data || {};
+  const { standId, token, scanSessionId, hours, code } = data || {};
 
   // Rate limiting per verified uid: 5 lock attempts per minute
   checkRateLimit(`lock_${caller.uid}`, 5, 60000);
@@ -197,8 +542,8 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
   if (!standId || typeof standId !== "string" || !STAND_ID_REGEX.test(standId)) {
     throw new HttpsError("invalid-argument", "Missing or invalid standId format (must be AB1-01 to AB3-50)");
   }
-  if (!token || typeof token !== "string" || token.length < 5 || token.length > 120) {
-    throw new HttpsError("invalid-argument", "Missing or invalid stand token");
+  if (!scanSessionId && (!token || typeof token !== "string" || token.length < 5 || token.length > 120)) {
+    throw new HttpsError("invalid-argument", "Missing or invalid stand verification token");
   }
   if (![1, 2, 3].includes(hours)) {
     throw new HttpsError("invalid-argument", "Duration must be exactly 1, 2, or 3 hours");
@@ -207,8 +552,8 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
     throw new HttpsError("invalid-argument", "Security code must be exactly 4 digits");
   }
 
-  // 1. Verify QR token
-  if (!verifyStandToken(standId, token)) {
+  // Fallback token check when not using live scanSessionId
+  if (!scanSessionId && token && !verifyStandToken(standId, token)) {
     throw new HttpsError("permission-denied", "Invalid stand QR verification token");
   }
 
@@ -216,6 +561,31 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
 
   // Execute in a transaction to prevent race conditions
   return await db.runTransaction(async (transaction) => {
+    const now = Date.now();
+
+    // 1. Validate short-lived live scan session when provided
+    let scanRef: admin.firestore.DocumentReference | null = null;
+    if (scanSessionId) {
+      scanRef = db.collection("scan_sessions").doc(scanSessionId);
+      const scanSnap = await transaction.get(scanRef);
+      if (!scanSnap.exists) {
+        throw new HttpsError("permission-denied", "QR expired, please scan again");
+      }
+      const scanData = scanSnap.data()!;
+      if (scanData.userId !== userId) {
+        throw new HttpsError("permission-denied", "Scan session belongs to another student");
+      }
+      if (scanData.status !== "pending_pin" || now > scanData.expiresAt) {
+        throw new HttpsError("permission-denied", "QR expired, please scan again");
+      }
+      if (scanData.row && !standId.startsWith(scanData.row)) {
+        throw new HttpsError(
+          "invalid-argument",
+          `Please select a stand in the ${scanData.row} row for this kiosk scan`
+        );
+      }
+    }
+
     // 2. Verify user has no active session
     const activeSessionsQuery = db
       .collection("sessions")
@@ -250,7 +620,6 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
 
     // 5. Create session
     const sessionRef = db.collection("sessions").doc();
-    const now = Date.now();
     const endAt = now + hours * 3600 * 1000;
 
     const building = standData.building || standId.split("-")[0] || "AB1";
@@ -270,11 +639,20 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
       hashedPin,
       salt,
       pinAlgo: "scrypt",
+      scanSessionId: scanSessionId || null,
       notified10min: false,
       createdAt: now,
     };
 
     transaction.set(sessionRef, sessionRecord);
+
+    if (scanRef) {
+      transaction.update(scanRef, {
+        status: "consumed",
+        standId,
+        consumedAt: now,
+      });
+    }
 
     // 6. Set stand to occupied
     transaction.update(standRef, {

@@ -29,8 +29,15 @@ export const StatusPill: React.FC<StatusPillProps> = ({
       dot: "bg-rose-500",
       border: "border-rose-200 dark:border-rose-800/60",
     },
+    reserved: {
+      label: "Reserved",
+      bg: "bg-amber-50 dark:bg-amber-950/40",
+      text: "text-amber-700 dark:text-amber-400",
+      dot: "bg-amber-500",
+      border: "border-amber-200 dark:border-amber-800/60",
+    },
     maintenance: {
-      label: "Maintenance",
+      label: "Out of Service",
       bg: "bg-slate-100 dark:bg-slate-800/50",
       text: "text-slate-600 dark:text-slate-400",
       dot: "bg-slate-400",

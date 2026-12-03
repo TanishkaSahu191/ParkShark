@@ -117,12 +117,20 @@ export async function callLockBicycle(
   token: string,
   hours: number,
   code: string,
-  userId = "student-guest"
+  userId = "student-guest",
+  scanSessionId?: string
 ): Promise<LockBicycleResult> {
   // 1. Try calling the Cloud Function
   try {
     const lockCallable = httpsCallable<
-      { standId: string; token: string; hours: number; code: string; userId: string },
+      {
+        standId: string;
+        token: string;
+        hours: number;
+        code: string;
+        userId: string;
+        scanSessionId?: string;
+      },
       { success: boolean; session: any }
     >(functions, "lockBicycle");
 
@@ -132,6 +140,7 @@ export async function callLockBicycle(
       hours,
       code,
       userId,
+      ...(scanSessionId ? { scanSessionId } : {}),
     });
 
     if (result.data?.success && result.data.session) {
@@ -156,6 +165,9 @@ export async function callLockBicycle(
     }
   } catch (err: any) {
     console.warn("[lockService] Cloud Function notice, checking Firestore transaction fallback:", err.message);
+    if (scanSessionId) {
+      return { success: false, error: err?.message || "QR expired, please scan again" };
+    }
   }
 
   // 2. Client-side Firestore transaction fallback (works with local Firestore or Zustand directly)

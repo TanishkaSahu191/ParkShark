@@ -283,6 +283,35 @@ export const SLOTS: Slot[] = INITIAL_STANDS.map((s) => ({
   building: s.building,
 }));
 
+export type KioskSpec = {
+  kioskId: string;
+  name: string;
+  row: "AB1" | "AB2" | "AB3";
+  x: number;
+  z: number;
+  yaw: number;
+};
+
+export const KIOSKS: KioskSpec[] = STAND_SPECS.map((spec) => {
+  const left = clusters(spec.x)[0];
+  return {
+    kioskId: `KIOSK-${spec.prefix}`,
+    name: `${spec.prefix} Row Kiosk`,
+    row: spec.prefix,
+    x: Math.round((left.start - 2.1) * 10) / 10,
+    z: spec.z,
+    yaw: Math.PI / 2,
+  };
+});
+
+export const RACK_PADS = STAND_SPECS.map((spec) => ({
+  id: spec.prefix,
+  x: spec.x,
+  z: spec.z,
+  w: 28.5,
+  d: 5.5,
+}));
+
 export const BIKE_SIGNS = STAND_SPECS.map((spec) => {
   const right = clusters(spec.x)[1];
   return {
@@ -314,6 +343,10 @@ for (const spec of STAND_SPECS) {
       SOLIDS.push(aabb(cx, z, length, 0.96, false));
     }
   }
+}
+
+for (const kiosk of KIOSKS) {
+  SOLIDS.push(aabb(kiosk.x, kiosk.z, 0.85, 0.85, true));
 }
 
 export const CARS: { x: number; z: number; yaw: number; color: string }[] = [

@@ -19,7 +19,9 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import { useBikesStore } from "@/store/useBikesStore";
 import { useUIStore } from "@/store/useUIStore";
 import { useAuthStore } from "@/store/useAuthStore";
+import { useKioskStore } from "@/store/useKioskStore";
 import { callLockBicycle } from "@/services/lockService";
+import { fetchLiveKioskQr, verifyKioskScan, type KioskId } from "@/services/kioskService";
 import { parseAndVerifyQRPayload, generateStandToken } from "@/utils/qr";
 
 interface LockScreenProps {
@@ -31,13 +33,33 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
   const { user } = useAuthStore();
   const { getStandById } = useBikesStore();
   const { showToast } = useUIStore();
+  const pendingScanSession = useKioskStore((s) => s.pendingScanSession);
+  const setPendingScanSession = useKioskStore((s) => s.setPendingScanSession);
 
   const stand = getStandById(standId);
+  const activeScanForStand =
+    pendingScanSession &&
+    stand &&
+    pendingScanSession.row === stand.building &&
+    Date.now() <= pendingScanSession.expiresAt
+      ? pendingScanSession
+      : null;
 
-  // Scan state
-  const [scanned, setScanned] = useState(false);
+  // Scan state (auto-verified when coming from row live QR kiosk)
+  const [scanned, setScanned] = useState(Boolean(activeScanForStand));
   const [scannedToken, setScannedToken] = useState<string>("");
-  const [scanMode, setScanMode] = useState<"camera" | "manual" | "verified">("camera");
+  const [scanMode, setScanMode] = useState<"camera" | "manual" | "verified">(
+    activeScanForStand ? "verified" : "manual"
+  );
+  const [isVerifyingKiosk, setIsVerifyingKiosk] = useState(false);
+
+  useEffect(() => {
+    if (activeScanForStand && !scanned) {
+      setScanned(true);
+      setScanMode("verified");
+      setTimeout(() => pinRefs.current[0]?.focus(), 120);
+    }
+  }, [activeScanForStand, scanned]);
 
   // Camera & permission states
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -208,6 +230,41 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
     }
   };
 
+  // 3D world kiosk live QR verification
+  const handleVerifyRowKiosk = async () => {
+    if (!stand) return;
+    const kioskId = `KIOSK-${stand.building}` as KioskId;
+    setIsVerifyingKiosk(true);
+    setError(null);
+    try {
+      const live = await fetchLiveKioskQr(kioskId);
+      if (!live.code) {
+        setError(`${kioskId} is currently offline.`);
+        return;
+      }
+      const res = await verifyKioskScan(kioskId, live.code, stand.id);
+      if (!res.success || !res.scanSessionId) {
+        setError(res.error || "QR expired, please scan again");
+        return;
+      }
+      setPendingScanSession({
+        scanSessionId: res.scanSessionId,
+        kioskId,
+        row: res.row,
+        expiresAt: res.expiresAt || Date.now() + 120_000,
+      });
+      await stopCamera();
+      setScanned(true);
+      setScanMode("verified");
+      showToast(`Live QR verified at ${kioskId}!`, "success");
+      setTimeout(() => pinRefs.current[0]?.focus(), 150);
+    } catch (err: any) {
+      setError(err?.message || "QR expired, please scan again");
+    } finally {
+      setIsVerifyingKiosk(false);
+    }
+  };
+
   // 3D world simulated scan
   const handleSimulateScan = async () => {
     await stopCamera();
@@ -265,10 +322,12 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
         activeToken,
         duration,
         pinCode,
-        user?.uid || ""
+        user?.uid || "",
+        activeScanForStand?.scanSessionId
       );
 
       if (res.success) {
+        setPendingScanSession(null);
         setLockSuccess(true);
         showToast(`Bicycle successfully locked at Stand ${stand?.id || standId}!`, "success");
 
@@ -373,11 +432,17 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
               </div>
               <div>
                 <div className="font-extrabold text-sm text-slate-900 dark:text-white">
-                  QR Code Scanned! Stand {stand.id} is available.
+                  {activeScanForStand
+                    ? `Live Kiosk Verified (${activeScanForStand.kioskId})`
+                    : `QR Code Scanned! Stand ${stand.id} is available.`}
                 </div>
                 <div className="text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1 font-mono">
                   <ShieldCheck className="size-3.5" />
-                  <span>Token Verified &bull; Ready to Lock</span>
+                  <span>
+                    {activeScanForStand
+                      ? `2-Min Check-In Session • Set PIN for ${stand.id}`
+                      : "Token Verified • Ready to Lock"}
+                  </span>
                 </div>
               </div>
             </div>
@@ -393,12 +458,27 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
             </button>
           </div>
         ) : (
-          /* Step 1: QR Scanner (html5-qrcode camera with permission handling + manual fallback) */
+          /* Step 1: Row Kiosk Verification + optional fallback */
           <div className="mb-6 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                1. Stand QR Verification
+                1. Row Kiosk Verification
               </label>
+              <Button
+                id="verify-row-kiosk-btn"
+                type="button"
+                size="sm"
+                variant="primary"
+                isLoading={isVerifyingKiosk}
+                onClick={() => void handleVerifyRowKiosk()}
+                leftIcon={<QrCode className="size-3.5" />}
+                className="text-xs"
+              >
+                Verify Live Kiosk ({`KIOSK-${stand.building}`})
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-end">
               {/* Scan Mode Toggle */}
               <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200 dark:border-slate-700/80">
                 <button

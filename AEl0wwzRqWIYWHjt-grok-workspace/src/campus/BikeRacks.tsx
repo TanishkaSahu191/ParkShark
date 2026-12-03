@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mat } from "./materials";
-import { SLOTS, BIKE_SIGNS } from "./world";
+import { SLOTS, BIKE_SIGNS, RACK_PADS } from "./world";
 import { Sign } from "./Sign";
 import { useBikesStore } from "@/store/useBikesStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -10,72 +11,9 @@ import { subscribeToStands } from "@/services/standsService";
 import { createLowPolyBicycleGeometry } from "./BicycleGeometry";
 
 const COLS = 10;
-const CELL_W = 384;
-const CELL_H = 180;
-
-// Deterministic QR matrix generator for stand placards
-function generateQRGrid(standId: string) {
-  const N = 25;
-  const grid: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
-
-  const drawFinder = (r0: number, c0: number) => {
-    for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < 7; c++) {
-        const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
-        const isCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-        grid[r0 + r][c0 + c] = isBorder || isCenter;
-      }
-    }
-  };
-
-  drawFinder(0, 0); // Top-left
-  drawFinder(0, N - 7); // Top-right
-  drawFinder(N - 7, 0); // Bottom-left
-
-  // Timing patterns
-  for (let i = 8; i < N - 8; i++) {
-    grid[6][i] = i % 2 === 0;
-    grid[i][6] = i % 2 === 0;
-  }
-
-  // Alignment pattern
-  const ar0 = 16;
-  const ac0 = 16;
-  for (let r = -2; r <= 2; r++) {
-    for (let c = -2; c <= 2; c++) {
-      const isBorder = Math.abs(r) === 2 || Math.abs(c) === 2;
-      const isCenter = r === 0 && c === 0;
-      grid[ar0 + r][ac0 + c] = isBorder || isCenter;
-    }
-  }
-
-  let seed = 0;
-  for (let i = 0; i < standId.length; i++) {
-    seed = (seed * 31 + standId.charCodeAt(i)) >>> 0;
-  }
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-
-  const isReserved = (r: number, c: number) => {
-    if (r < 9 && c < 9) return true;
-    if (r < 9 && c >= N - 8) return true;
-    if (r >= N - 8 && c < 9) return true;
-    if (r === 6 || c === 6) return true;
-    if (r >= 14 && r <= 18 && c >= 14 && c <= 18) return true;
-    return false;
-  };
-
-  for (let r = 0; r < N; r++) {
-    for (let c = 0; c < N; c++) {
-      if (!isReserved(r, c)) {
-        grid[r][c] = rand() > 0.48;
-      }
-    }
-  }
-  return grid;
-}
+const CELL_W = 320;
+const CELL_H = 144;
+const LABEL_PROXIMITY_METERS = 10.5;
 
 function drawRoundedBox(
   ctx: CanvasRenderingContext2D,
@@ -103,7 +41,10 @@ function drawRoundedBox(
   ctx.closePath();
 }
 
-function makeAtlas(labels: string[]) {
+/**
+ * Stand number placard atlas (stand number + section ONLY — never carries a QR code).
+ */
+function makeStandLabelAtlas(labels: string[]) {
   const rows = Math.ceil(labels.length / COLS);
   const canvas = document.createElement("canvas");
   canvas.width = COLS * CELL_W;
@@ -117,7 +58,6 @@ function makeAtlas(labels: string[]) {
   tex.needsUpdate = true;
   if (!g) return { tex, rows };
 
-  // Background sheet
   g.fillStyle = "#0b192c";
   g.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -125,137 +65,133 @@ function makeAtlas(labels: string[]) {
     const label = labels[i] ?? "";
     const col = i % COLS;
     const row = Math.floor(i / COLS);
-    const x = col * CELL_W;
-    const y = row * CELL_H;
+    const cx0 = col * CELL_W + 8;
+    const cy0 = row * CELL_H + 8;
+    const cardW = CELL_W - 16;
+    const cardH = CELL_H - 16;
 
-    const pad = 6;
-    const cardW = CELL_W - pad * 2; // 372
-    const cardH = CELL_H - pad * 2; // 168
-    const cx0 = x + pad;
-    const cy0 = y + pad;
-
-    // 1. Crisp white placard body
-    drawRoundedBox(g, cx0, cy0, cardW, cardH, 10);
-    g.fillStyle = "#ffffff";
+    // Frosted card body
+    drawRoundedBox(g, cx0, cy0, cardW, cardH, 12);
+    g.fillStyle = "#f8fafc";
     g.fill();
-    g.strokeStyle = "#cbd5e1";
-    g.lineWidth = 1.5;
+    g.strokeStyle = "#94a3b8";
+    g.lineWidth = 2;
     g.stroke();
 
-    // 2. Header Strip
+    // Header band
     g.save();
-    drawRoundedBox(g, cx0, cy0, cardW, 26, 10);
+    drawRoundedBox(g, cx0, cy0, cardW, 28, 12);
     g.clip();
-    g.fillStyle = "#0a192f";
-    g.fillRect(cx0, cy0, cardW, 26);
-    g.fillStyle = "#f59e0b";
-    g.fillRect(cx0, cy0 + 23, cardW, 3);
+    g.fillStyle = "#0f172a";
+    g.fillRect(cx0, cy0, cardW, 28);
+    g.fillStyle = "#38bdf8";
+    g.fillRect(cx0, cy0 + 25, cardW, 3);
     g.restore();
+
+    const building = label.startsWith("AB1") ? "AB1" : label.startsWith("AB2") ? "AB2" : "AB3";
+    g.fillStyle = "#e2e8f0";
+    g.font = "bold 12px sans-serif";
+    g.textAlign = "left";
+    g.textBaseline = "middle";
+    g.fillText("VIT SMART RACK", cx0 + 14, cy0 + 13);
 
     g.fillStyle = "#38bdf8";
     g.font = "bold 11px sans-serif";
-    g.textAlign = "left";
-    g.textBaseline = "middle";
-    g.fillText("PARKSHARK SMART STAND", cx0 + 12, cy0 + 12);
-
-    g.fillStyle = "#f59e0b";
-    g.font = "bold 10px sans-serif";
     g.textAlign = "right";
-    g.fillText("SCAN TO LOCK", cx0 + cardW - 12, cy0 + 12);
+    g.fillText(`${building} ROW`, cx0 + cardW - 14, cy0 + 13);
 
-    // 3. QR CODE on the LEFT side of the stand placard
-    const qrSize = 110;
-    const qrX = cx0 + 12;
-    const qrY = cy0 + 34;
-
-    g.fillStyle = "#ffffff";
-    g.fillRect(qrX - 3, qrY - 3, qrSize + 6, qrSize + 6);
-    g.strokeStyle = "#94a3b8";
-    g.lineWidth = 1;
-    g.strokeRect(qrX - 3, qrY - 3, qrSize + 6, qrSize + 6);
-
-    const grid = generateQRGrid(label);
-    const modSize = qrSize / 25;
-    g.fillStyle = "#000000";
-    for (let r = 0; r < 25; r++) {
-      for (let c = 0; c < 25; c++) {
-        if (grid[r][c]) {
-          g.fillRect(qrX + c * modSize, qrY + r * modSize, modSize + 0.15, modSize + 0.15);
-        }
-      }
-    }
-
-    // Small cyan center logo dot
-    const centerSize = modSize * 5;
-    const centerX = qrX + (qrSize - centerSize) / 2;
-    const centerY = qrY + (qrSize - centerSize) / 2;
-    g.fillStyle = "#0284c7";
-    drawRoundedBox(g, centerX, centerY, centerSize, centerSize, 3);
-    g.fill();
-    g.fillStyle = "#ffffff";
-    g.font = "bold 10px sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText("P", centerX + centerSize / 2, centerY + centerSize / 2 + 1);
-
-    // QR Helper caption
-    g.fillStyle = "#64748b";
-    g.font = "bold 9px sans-serif";
-    g.textAlign = "center";
-    g.fillText("STAND QR CODE", qrX + qrSize / 2, qrY + qrSize + 12);
-
-    // 4. RIGHT SIDE: Stand Info & Building Details BESIDE the QR
-    const infoX = qrX + qrSize + 18;
-    const building = label.startsWith("AB1") ? "AB1" : label.startsWith("AB2") ? "AB2" : "AB3";
-
-    // Building Section Pill
-    g.fillStyle = "#e0f2fe";
-    drawRoundedBox(g, infoX, cy0 + 34, 115, 20, 6);
-    g.fill();
-    g.strokeStyle = "#0284c7";
-    g.lineWidth = 1;
-    g.stroke();
-
-    g.fillStyle = "#0284c7";
-    g.font = "bold 10px sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(`${building} SECTION`, infoX + 57, cy0 + 44);
-
-    // Stand ID (Large, bold, crisp monospace font)
+    // Large crisp stand number
     g.fillStyle = "#0f172a";
-    g.font = "900 38px monospace, sans-serif";
-    g.textAlign = "left";
-    g.fillText(label, infoX, cy0 + 88);
+    g.font = "900 44px monospace, sans-serif";
+    g.textAlign = "center";
+    g.fillText(label, cx0 + cardW / 2, cy0 + 70);
 
-    // Smart lock indicator
-    g.fillStyle = "#10b981";
-    g.beginPath();
-    g.arc(infoX + 5, cy0 + 118, 4, 0, Math.PI * 2);
-    g.fill();
-
-    g.fillStyle = "#334155";
-    g.font = "bold 11px sans-serif";
-    g.textAlign = "left";
-    g.fillText("Smart Electric Lock", infoX + 16, cy0 + 118);
-
-    g.fillStyle = "#64748b";
-    g.font = "10px sans-serif";
-    g.fillText("Press E or Tap to scan", infoX, cy0 + 140);
+    // Helper caption (directs to row kiosk instead of static stand QR)
+    g.fillStyle = "#475569";
+    g.font = "600 12px sans-serif";
+    g.fillText("Scan at Row Live QR Kiosk", cx0 + cardW / 2, cy0 + 108);
   }
 
   tex.needsUpdate = true;
   return { tex, rows };
 }
 
+/**
+ * Thicker brushed-silver U-hoop rack geometry with curved arch & base mounting flanges.
+ */
+function createRackHoopGeometry(): THREE.BufferGeometry {
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  const halfW = 0.24;
+  const h = 0.78;
+  const r = 0.14;
+
+  path.add(
+    new THREE.LineCurve3(
+      new THREE.Vector3(-halfW, 0.05, 0),
+      new THREE.Vector3(-halfW, h, 0)
+    )
+  );
+  path.add(
+    new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-halfW, h, 0),
+      new THREE.Vector3(-halfW, h + r, 0),
+      new THREE.Vector3(-halfW + r, h + r, 0)
+    )
+  );
+  path.add(
+    new THREE.LineCurve3(
+      new THREE.Vector3(-halfW + r, h + r, 0),
+      new THREE.Vector3(halfW - r, h + r, 0)
+    )
+  );
+  path.add(
+    new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(halfW - r, h + r, 0),
+      new THREE.Vector3(halfW, h + r, 0),
+      new THREE.Vector3(halfW, h, 0)
+    )
+  );
+  path.add(
+    new THREE.LineCurve3(
+      new THREE.Vector3(halfW, h, 0),
+      new THREE.Vector3(halfW, 0.05, 0)
+    )
+  );
+
+  // Thick 0.048m radius steel pipe (~9.6cm outer diameter) for clear 3D silhouette
+  const tubeGeo = new THREE.TubeGeometry(path, 28, 0.048, 10, false);
+
+  // Mid horizontal lock cross-bar with real depth
+  const midBar = new THREE.CylinderGeometry(0.032, 0.032, halfW * 2 - 0.06, 8);
+  midBar.rotateZ(Math.PI / 2);
+  midBar.translate(0, 0.52, 0);
+
+  // Base steel anchor plates on the concrete pad
+  const leftFlange = new THREE.CylinderGeometry(0.085, 0.095, 0.04, 10);
+  leftFlange.translate(-halfW, 0.06, 0);
+  const rightFlange = new THREE.CylinderGeometry(0.085, 0.095, 0.04, 10);
+  rightFlange.translate(halfW, 0.06, 0);
+
+  const merged = BufferGeometryUtils.mergeGeometries(
+    [tubeGeo, midBar, leftFlange, rightFlange],
+    false
+  );
+  merged.computeVertexNormals();
+  tubeGeo.dispose();
+  midBar.dispose();
+  leftFlange.dispose();
+  rightFlange.dispose();
+  return merged;
+}
+
 const dummy = new THREE.Object3D();
 
 export function BikeRacks() {
   const built = useMemo(() => {
-    const { tex, rows } = makeAtlas(SLOTS.map((s) => s.id));
+    const { tex, rows } = makeStandLabelAtlas(SLOTS.map((s) => s.id));
     const texW = COLS * CELL_W;
     const texH = rows * CELL_H;
-    const plateGeo = new THREE.PlaneGeometry(0.85, 0.40);
+    const plateGeo = new THREE.PlaneGeometry(0.76, 0.34);
     const uvRect = new THREE.InstancedBufferAttribute(new Float32Array(SLOTS.length * 4), 4);
     for (let i = 0; i < SLOTS.length; i++) {
       const col = i % COLS;
@@ -269,7 +205,7 @@ export function BikeRacks() {
     plateGeo.setAttribute("uvRect", uvRect);
 
     const faceMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-    faceMat.customProgramCacheKey = () => "bike-slot-atlas";
+    faceMat.customProgramCacheKey = () => "bike-slot-label-atlas-v2";
     faceMat.polygonOffset = true;
     faceMat.polygonOffsetFactor = -2;
     faceMat.polygonOffsetUnits = -2;
@@ -295,30 +231,35 @@ export function BikeRacks() {
         );
     };
 
-    const backMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.2 });
+    const backMat = new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.25 });
     const plates = new THREE.InstancedMesh(plateGeo, faceMat, SLOTS.length);
     const backs = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1, 1, 1),
       backMat,
       SLOTS.length,
     );
-    const posts = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.034, 0.034, 1, 7),
-      mat.metal,
-      SLOTS.length * 3,
-    );
-    const bars = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.03, 0.03, 1, 7),
+
+    // Thicker silver steel 3D hoops (150 instances)
+    const hoopGeo = createRackHoopGeometry();
+    const hoops = new THREE.InstancedMesh(hoopGeo, mat.rackSteel, SLOTS.length);
+
+    // Short status stanchions + glowing colored LED status markers
+    const markerPosts = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.036, 0.042, 1, 8),
       mat.metal,
       SLOTS.length,
     );
-    const stands = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.028, 0.028, 1, 6),
-      mat.metalDark,
+    const statusLedMat = new THREE.MeshBasicMaterial({
+      color: "#ffffff",
+      toneMapped: false,
+    });
+    const statusLeds = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.08, 0.095, 0.09, 14),
+      statusLedMat,
       SLOTS.length,
     );
 
-    // Phase 6 Requirement 2: Low-poly bicycle instanced mesh
+    // Instanced low-poly bicycles on occupied slots
     const bicycleGeo = createLowPolyBicycleGeometry();
     const bicycleMat = new THREE.MeshStandardMaterial({
       roughness: 0.35,
@@ -326,49 +267,51 @@ export function BikeRacks() {
     });
     const bicycles = new THREE.InstancedMesh(bicycleGeo, bicycleMat, SLOTS.length);
 
-    for (const mesh of [plates, backs, posts, bars, stands, bicycles]) {
+    for (const mesh of [plates, backs, hoops, markerPosts, statusLeds, bicycles]) {
       mesh.frustumCulled = false;
-      mesh.castShadow = false;
+      mesh.castShadow = mesh === hoops || mesh === bicycles;
       mesh.receiveShadow = true;
     }
 
     SLOTS.forEach((slot, i) => {
-      const plateZ = slot.z + slot.face * 0.42;
+      const markerZ = slot.z + slot.face * 0.44;
       const rotY = slot.face === 1 ? 0 : Math.PI;
 
-      // Requirement 3: Slot number labels start scaled to 0 (hidden) until player is near
-      dummy.position.set(slot.x, 1.12, plateZ);
+      // Proximity stand number labels start hidden until player walks within ~10m
+      dummy.position.set(slot.x, 1.24, markerZ);
       dummy.rotation.set(0, rotY, 0);
       dummy.scale.set(0.0001, 0.0001, 0.0001);
       dummy.updateMatrix();
       plates.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(slot.x, 1.12, plateZ - slot.face * 0.03);
-      dummy.scale.set(0.89, 0.44, 0.045);
+      // Compact backing badge frame (subtle bezel behind placard)
+      dummy.position.set(slot.x, 1.24, markerZ - slot.face * 0.028);
+      dummy.scale.set(0.80, 0.38, 0.045);
       dummy.updateMatrix();
       backs.setMatrixAt(i, dummy.matrix);
 
-      dummy.scale.set(1, 0.86, 1);
+      // Thicker brushed silver U-hoop centered slightly behind front wheel
+      dummy.position.set(slot.x, 0, slot.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.position.set(slot.x - 0.2, 0.43, slot.z);
+      dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      posts.setMatrixAt(i * 2, dummy.matrix);
-      dummy.position.set(slot.x + 0.2, 0.43, slot.z);
-      dummy.updateMatrix();
-      posts.setMatrixAt(i * 2 + 1, dummy.matrix);
+      hoops.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(slot.x, 0.56, plateZ);
-      dummy.scale.set(1, 1.12, 1);
+      // Front status post rising cleanly from the concrete pad
+      dummy.position.set(slot.x, 0.54, markerZ);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1.0, 1);
       dummy.updateMatrix();
-      stands.setMatrixAt(i, dummy.matrix);
+      markerPosts.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(slot.x, 0.86, slot.z);
-      dummy.rotation.set(0, 0, Math.PI / 2);
-      dummy.scale.set(1, 0.48, 1);
+      // Colored status puck mounted cleanly on top of the front post (clearly visible)
+      dummy.position.set(slot.x, 1.02, markerZ);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      bars.setMatrixAt(i, dummy.matrix);
+      statusLeds.setMatrixAt(i, dummy.matrix);
 
-      // Bicycles start hidden (scale 0.0001) until stand is occupied
+      // Bicycles start hidden until occupied
       dummy.position.set(0, -10, 0);
       dummy.scale.set(0.0001, 0.0001, 0.0001);
       dummy.rotation.set(0, 0, 0);
@@ -376,15 +319,7 @@ export function BikeRacks() {
       bicycles.setMatrixAt(i, dummy.matrix);
     });
 
-    for (let i = 0; i < SLOTS.length; i++) {
-      dummy.position.set(0, -5, 0);
-      dummy.scale.set(0.0001, 0.0001, 0.0001);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      posts.setMatrixAt(SLOTS.length * 2 + i, dummy.matrix);
-    }
-
-    for (const mesh of [plates, backs, posts, bars, stands, bicycles]) {
+    for (const mesh of [plates, backs, hoops, markerPosts, statusLeds, bicycles]) {
       mesh.instanceMatrix.needsUpdate = true;
     }
 
@@ -392,11 +327,13 @@ export function BikeRacks() {
       tex,
       faceMat,
       backMat,
+      statusLedMat,
       plates,
       backs,
-      posts,
-      bars,
-      stands,
+      hoops,
+      hoopGeo,
+      markerPosts,
+      statusLeds,
       plateGeo,
       bicycles,
       bicycleGeo,
@@ -418,14 +355,15 @@ export function BikeRacks() {
   const standUsageCounts = useBikesStore((s) => s.standUsageCounts);
   const activeSession = useSessionStore((s) => s.activeSession);
 
-  // Track previous status & selection per slot so ONLY changed instances update
+  // Track previous color keys per slot so ONLY changed instances update
   const prevColorKeys = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
-    const colAvailable = new THREE.Color("#16a34a");
-    const colOccupied = new THREE.Color("#dc2626");
-    const colMaintenance = new THREE.Color("#6b7280");
-    const colSelected = new THREE.Color("#38bdf8"); // Glowing cyan highlight for selected stand
+    const colAvailable = new THREE.Color("#22c55e");   // green = free
+    const colOccupied = new THREE.Color("#ef4444");    // red = occupied
+    const colReserved = new THREE.Color("#eab308");    // yellow = reserved
+    const colMaintenance = new THREE.Color("#6b7280"); // grey = out of service
+    const colSelected = new THREE.Color("#38bdf8");    // soft cyan target highlight
 
     let hasChanges = false;
 
@@ -441,7 +379,6 @@ export function BikeRacks() {
         prevColorKeys.current.set(slot.id, key);
 
         if (heatmapMode) {
-          // Phase 7 Requirement 3: Heatmap mode color gradient (Blue -> Green -> Yellow -> Orange -> Red)
           const ratio = Math.max(0, Math.min(1, usage / 100));
           const col = new THREE.Color();
           if (ratio < 0.3) {
@@ -452,31 +389,48 @@ export function BikeRacks() {
             col.lerpColors(new THREE.Color("#f59e0b"), new THREE.Color("#ef4444"), (ratio - 0.65) / 0.35);
           }
           built.backs.setColorAt(i, col);
+          built.statusLeds.setColorAt(i, col);
         } else {
-          const col = isSelected
-            ? colSelected
-            : isUserStand
-              ? new THREE.Color("#10b981") // User's stand highlighted
-              : status === "occupied"
-                ? colOccupied
+          const statusCol =
+            status === "occupied"
+              ? colOccupied
+              : status === "reserved"
+                ? colReserved
                 : status === "maintenance"
                   ? colMaintenance
                   : colAvailable;
-          built.backs.setColorAt(i, col);
+
+          const badgeCol = isSelected
+            ? colSelected
+            : isUserStand
+              ? new THREE.Color("#10b981")
+              : statusCol;
+
+          built.backs.setColorAt(i, badgeCol);
+          built.statusLeds.setColorAt(i, statusCol);
         }
         hasChanges = true;
       }
     });
 
-    if (hasChanges && built.backs.instanceColor) {
-      built.backs.instanceColor.needsUpdate = true;
+    if (hasChanges) {
+      if (built.backs.instanceColor) built.backs.instanceColor.needsUpdate = true;
+      if (built.statusLeds.instanceColor) built.statusLeds.instanceColor.needsUpdate = true;
     }
-  }, [built.backs, standsData, selectedStandId, activeSession, heatmapMode, standUsageCounts]);
+  }, [
+    built.backs,
+    built.statusLeds,
+    standsData,
+    selectedStandId,
+    activeSession,
+    heatmapMode,
+    standUsageCounts,
+  ]);
 
-  // Phase 6 Requirement 2: Show bicycle model on occupied stands and highlight user's locked rack
+  // Show low-poly bicycle model ONLY on occupied slots (or the student's active locked stand)
   useEffect(() => {
-    const colDefaultBike = new THREE.Color("#2563eb"); // Sleek university blue
-    const colUserBike = new THREE.Color("#10b981");    // Radiant emerald green for user's bicycle
+    const colDefaultBike = new THREE.Color("#2563eb");
+    const colUserBike = new THREE.Color("#10b981");
 
     SLOTS.forEach((slot, i) => {
       const stand = standsData.find((s) => s.id === slot.id);
@@ -484,14 +438,13 @@ export function BikeRacks() {
       const isUserStand = activeSession?.standId === slot.id;
 
       if (isOccupied || isUserStand) {
-        dummy.position.set(slot.x, 0.02, slot.z);
+        dummy.position.set(slot.x, 0.05, slot.z);
         dummy.rotation.set(0, slot.face === 1 ? 0 : Math.PI, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         built.bicycles.setMatrixAt(i, dummy.matrix);
 
-        const bikeColor = isUserStand ? colUserBike : colDefaultBike;
-        built.bicycles.setColorAt(i, bikeColor);
+        built.bicycles.setColorAt(i, isUserStand ? colUserBike : colDefaultBike);
       } else {
         dummy.position.set(0, -10, 0);
         dummy.scale.set(0.0001, 0.0001, 0.0001);
@@ -507,7 +460,7 @@ export function BikeRacks() {
     }
   }, [built.bicycles, standsData, activeSession]);
 
-  // Proximity-based slot label visibility
+  // Proximity-based stand label visibility (~10 metres around the student)
   const nearStatesRef = useRef<boolean[]>(new Array(SLOTS.length).fill(false));
   const tickRef = useRef(0);
 
@@ -522,16 +475,17 @@ export function BikeRacks() {
     for (let i = 0; i < SLOTS.length; i++) {
       const slot = SLOTS[i];
       const dist = Math.hypot(slot.x - px, slot.z - pz);
-      // Visible if within 22 meters OR if actively selected OR if it's the user's locked stand
       const isNear =
-        dist < 22 || slot.id === selectedStandId || slot.id === activeSession?.standId;
+        dist <= LABEL_PROXIMITY_METERS ||
+        slot.id === selectedStandId ||
+        slot.id === activeSession?.standId;
 
       if (isNear !== nearStatesRef.current[i]) {
         nearStatesRef.current[i] = isNear;
-        const plateZ = slot.z + slot.face * 0.42;
+        const markerZ = slot.z + slot.face * 0.44;
         const rotY = slot.face === 1 ? 0 : Math.PI;
 
-        dummy.position.set(slot.x, 1.12, plateZ);
+        dummy.position.set(slot.x, 1.24, markerZ);
         dummy.rotation.set(0, rotY, 0);
         if (isNear) {
           dummy.scale.set(1, 1, 1);
@@ -549,15 +503,28 @@ export function BikeRacks() {
     }
   });
 
-  // Selected stand 3D highlight beacon
-  const selectedStand = standsData.find((s) => s.id === selectedStandId);
+  // Determine nearest stand within 3m when nothing is explicitly selected so target outline helps aiming
+  const targetedStand = useMemo(() => {
+    if (selectedStandId) {
+      return standsData.find((s) => s.id === selectedStandId) || null;
+    }
+    let bestStand = null;
+    let bestDist = 3.2;
+    for (const s of standsData) {
+      if (s.status !== "available") continue;
+      const d = Math.hypot(s.position.x - playerPosition.x, s.position.z - playerPosition.z);
+      if (d < bestDist) {
+        bestDist = d;
+        bestStand = s;
+      }
+    }
+    return bestStand;
+  }, [standsData, selectedStandId, playerPosition]);
 
-  // Phase 6 Requirement 2: User's locked stand in 3D scene
   const userStandSlot = activeSession
     ? SLOTS.find((s) => s.id === activeSession.standId)
     : null;
 
-  // Click on back plate to select stand
   const handlePointerDown = (e: any) => {
     e.stopPropagation();
     if (e.instanceId !== undefined && e.instanceId < SLOTS.length) {
@@ -573,19 +540,21 @@ export function BikeRacks() {
       built.tex.dispose();
       built.faceMat.dispose();
       built.backMat.dispose();
+      built.statusLedMat.dispose();
       built.plateGeo.dispose();
+      built.hoopGeo.dispose();
       built.plates.geometry.dispose();
       built.backs.geometry.dispose();
-      built.posts.geometry.dispose();
-      built.bars.geometry.dispose();
-      built.stands.geometry.dispose();
+      built.hoops.geometry.dispose();
+      built.markerPosts.geometry.dispose();
+      built.statusLeds.geometry.dispose();
       built.bicycleGeo.dispose();
       built.bicycleMat.dispose();
       built.plates.dispose();
       built.backs.dispose();
-      built.posts.dispose();
-      built.bars.dispose();
-      built.stands.dispose();
+      built.hoops.dispose();
+      built.markerPosts.dispose();
+      built.statusLeds.dispose();
       built.bicycles.dispose();
     },
     [built],
@@ -593,33 +562,72 @@ export function BikeRacks() {
 
   return (
     <group>
+      {/* Concrete / Paved Pads under each stand row so racks stand out clearly from grass */}
+      {RACK_PADS.map((pad) => (
+        <group key={pad.id} position={[pad.x, 0, pad.z]}>
+          {/* Main paved concrete slab */}
+          <mesh position={[0, 0.025, 0]} material={mat.rackPad} receiveShadow>
+            <boxGeometry args={[pad.w, 0.05, pad.d]} />
+          </mesh>
+          {/* Outer steel curb trim */}
+          <mesh position={[0, 0.02, 0]} material={mat.rackPadTrim} receiveShadow>
+            <boxGeometry args={[pad.w + 0.3, 0.04, pad.d + 0.3]} />
+          </mesh>
+          {/* Center aisle walkway stripe */}
+          <mesh position={[0, 0.052, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mat.concrete}>
+            <planeGeometry args={[pad.w - 0.6, 1.3]} />
+          </mesh>
+        </group>
+      ))}
+
       <primitive object={built.plates} />
       <primitive object={built.backs} onPointerDown={handlePointerDown} />
-      <primitive object={built.posts} />
-      <primitive object={built.bars} />
-      <primitive object={built.stands} />
+      <primitive object={built.hoops} onPointerDown={handlePointerDown} />
+      <primitive object={built.markerPosts} />
+      <primitive object={built.statusLeds} onPointerDown={handlePointerDown} />
       <primitive object={built.bicycles} />
 
-      {/* 3D Highlight Beacon for Selected Stand */}
-      {selectedStand && (
-        <group position={[selectedStand.position.x, 2.2, selectedStand.position.z]}>
-          <mesh rotation={[Math.PI, 0, 0]}>
-            <coneGeometry args={[0.26, 0.55, 6]} />
+      {/* Soft Glowing Outline Highlight on Targeted / Selected Stand */}
+      {targetedStand && (
+        <group position={[targetedStand.position.x, 0, targetedStand.position.z]}>
+          {/* Glowing base outline pad border */}
+          <mesh position={[0, 0.062, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.42, 0.56, 28]} />
+            <meshBasicMaterial
+              color="#38bdf8"
+              side={THREE.DoubleSide}
+              transparent
+              opacity={0.78}
+              depthWrite={false}
+            />
+          </mesh>
+          {/* Translucent vertical glow frame */}
+          <mesh position={[0, 0.52, 0]}>
+            <boxGeometry args={[0.76, 1.02, 1.08]} />
+            <meshBasicMaterial
+              color="#38bdf8"
+              wireframe
+              transparent
+              opacity={0.45}
+            />
+          </mesh>
+          {/* Overhead soft beacon */}
+          <mesh position={[0, 1.95, 0]} rotation={[Math.PI, 0, 0]}>
+            <coneGeometry args={[0.2, 0.42, 6]} />
             <meshStandardMaterial
               color="#38bdf8"
               emissive="#0284c7"
-              emissiveIntensity={1.4}
+              emissiveIntensity={1.3}
               roughness={0.2}
             />
           </mesh>
-          <pointLight color="#38bdf8" intensity={2.5} distance={6} />
+          <pointLight position={[0, 1.8, 0]} color="#38bdf8" intensity={1.8} distance={5} />
         </group>
       )}
 
-      {/* Phase 6 Requirement 2: 3D Scene Highlight for User's Locked Bicycle */}
+      {/* User's Active Locked Stand Highlight */}
       {userStandSlot && (
         <group position={[userStandSlot.x, 2.3, userStandSlot.z]}>
-          {/* Downward beacon pointer */}
           <mesh rotation={[Math.PI, 0, 0]}>
             <coneGeometry args={[0.28, 0.62, 8]} />
             <meshStandardMaterial
@@ -629,14 +637,10 @@ export function BikeRacks() {
               roughness={0.1}
             />
           </mesh>
-
-          {/* Pulsing ring over the stand */}
           <mesh position={[0, -0.45, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[0.42, 0.62, 24]} />
             <meshBasicMaterial color="#34d399" side={THREE.DoubleSide} transparent opacity={0.85} />
           </mesh>
-
-          {/* Point light illuminating the user's bike */}
           <pointLight color="#10b981" intensity={3.5} distance={8} />
         </group>
       )}

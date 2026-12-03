@@ -1,4 +1,4 @@
-export type StandStatus = "available" | "occupied" | "maintenance";
+export type StandStatus = "available" | "occupied" | "reserved" | "maintenance";
 
 export type StandSpec = {
   prefix: "AB1" | "AB2" | "AB3";

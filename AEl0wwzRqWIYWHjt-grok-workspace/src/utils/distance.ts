@@ -15,6 +15,7 @@ export interface BuildingGroupSummary {
   total: number;
   available: number;
   occupied: number;
+  reserved?: number;
   maintenance: number;
   freeCountText: string; // e.g. "AB1: 44/50 free"
   stands: Stand[];
@@ -65,9 +66,9 @@ export function groupStandsByBuilding(
   stands: Stand[]
 ): Record<"AB1" | "AB2" | "AB3", BuildingGroupSummary> {
   const groups: Record<"AB1" | "AB2" | "AB3", BuildingGroupSummary> = {
-    AB1: { building: "AB1", total: 0, available: 0, occupied: 0, maintenance: 0, freeCountText: "", stands: [] },
-    AB2: { building: "AB2", total: 0, available: 0, occupied: 0, maintenance: 0, freeCountText: "", stands: [] },
-    AB3: { building: "AB3", total: 0, available: 0, occupied: 0, maintenance: 0, freeCountText: "", stands: [] },
+    AB1: { building: "AB1", total: 0, available: 0, occupied: 0, reserved: 0, maintenance: 0, freeCountText: "", stands: [] },
+    AB2: { building: "AB2", total: 0, available: 0, occupied: 0, reserved: 0, maintenance: 0, freeCountText: "", stands: [] },
+    AB3: { building: "AB3", total: 0, available: 0, occupied: 0, reserved: 0, maintenance: 0, freeCountText: "", stands: [] },
   };
 
   for (const stand of stands) {
@@ -77,6 +78,7 @@ export function groupStandsByBuilding(
       g.stands.push(stand);
       if (stand.status === "available") g.available += 1;
       else if (stand.status === "occupied") g.occupied += 1;
+      else if (stand.status === "reserved") g.reserved = (g.reserved || 0) + 1;
       else if (stand.status === "maintenance") g.maintenance += 1;
     }
   }

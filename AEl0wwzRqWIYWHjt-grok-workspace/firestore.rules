@@ -126,5 +126,32 @@ service cloud.firestore {
     match /system_settings/{settingId} {
       allow read, write: if isAdmin();
     }
+
+    // 7. Live QR Kiosk Collections
+    // Server-only HMAC secrets and single-use replay guards must NEVER be client-readable
+    match /kiosk_secrets/{kioskId} {
+      allow read, write: if false;
+    }
+
+    match /kiosk_used_codes/{codeId} {
+      allow read, write: if false;
+    }
+
+    match /kiosk_scan_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Public non-secret kiosk status metadata (name, row, online/offline, lastRefreshedAt)
+    match /kiosks/{kioskId} {
+      allow read: if isCollegeUser();
+      allow write: if isAdmin();
+    }
+
+    // Short-lived (2 minute) pending scan sessions created server-side by verifyScan
+    match /scan_sessions/{scanId} {
+      allow read: if (isCollegeUser() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow write: if false;
+    }
   }
 }
