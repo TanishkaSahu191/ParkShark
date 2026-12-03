@@ -6,13 +6,16 @@ import {
   DEFAULT_KIOSK_METADATA,
   SCAN_SESSION_TTL_MS,
   canAccessKioskDisplay,
+  extractBuildingRow,
   generateLiveQrCode,
   getConfiguredFallbackSecret,
   getSecondsRemainingInWindow,
   getTimeWindowIndex,
   isValidKioskId,
+  isValidQrTargetId,
+  isValidStandId,
+  listAllStandIds,
   verifyLiveQrCode,
-  type KioskId,
 } from "./liveQr";
 
 if (!admin.apps.length) {
@@ -191,9 +194,9 @@ export const checkHealth = onCall({ cors: true }, async (request) => {
  * Read server-only secret for a kiosk (Google Secret Manager / env or non-client-readable kiosk_secrets).
  * Never sent to or readable by browser clients.
  */
-async function resolveKioskSecret(kioskId: KioskId): Promise<string> {
+async function resolveKioskSecret(targetId: string): Promise<string> {
   try {
-    const secretSnap = await db.collection("kiosk_secrets").doc(kioskId).get();
+    const secretSnap = await db.collection("kiosk_secrets").doc(targetId).get();
     const secretVal = secretSnap.data()?.secret;
     if (secretSnap.exists && typeof secretVal === "string" && secretVal.length >= 16) {
       return secretVal;
@@ -201,11 +204,11 @@ async function resolveKioskSecret(kioskId: KioskId): Promise<string> {
   } catch {
     // fallback to environment config when doc does not exist yet
   }
-  return getConfiguredFallbackSecret(kioskId, process.env);
+  return getConfiguredFallbackSecret(targetId, process.env);
 }
 
 /**
- * Append audit log entry for every kiosk scan attempt (accepted or rejected).
+ * Append audit log entry for every scan attempt (accepted or rejected).
  */
 async function logScanAttempt(entry: {
   kioskId: string;
@@ -226,9 +229,8 @@ async function logScanAttempt(entry: {
 }
 
 /**
- * Simulated Kiosk Display Feed: getLiveQr({ kioskId })
- * Returns the current 16-hex TOTP code and seconds remaining in the 30s window.
- * Restricted strictly to admins OR explicit emulator/demo screen mode.
+ * Live Stand / Terminal QR Feed:
+ * Supports single target `{ standId }` / `{ kioskId }` OR batch `{ standIds, building }` (up to 150 stands).
  */
 export const getLiveQr = onCall({ cors: true }, async (request) => {
   verifyAppCheck(request);
@@ -237,138 +239,219 @@ export const getLiveQr = onCall({ cors: true }, async (request) => {
   if (!canAccessKioskDisplay(caller, process.env)) {
     throw new HttpsError(
       "permission-denied",
-      "Kiosk live QR feed is restricted to administrators or demo/emulator mode."
+      "Live QR display feed is restricted to administrators or demo/emulator mode."
     );
   }
 
-  const kioskId = request.data?.kioskId;
-  if (!isValidKioskId(kioskId)) {
-    throw new HttpsError("invalid-argument", "Invalid kioskId (expected KIOSK-AB1, KIOSK-AB2, or KIOSK-AB3)");
-  }
-
   const now = Date.now();
-  const defaults = DEFAULT_KIOSK_METADATA[kioskId];
-  const kioskRef = db.collection("kiosks").doc(kioskId);
-  const kioskDoc = await kioskRef.get();
-  const currentMeta = kioskDoc.exists ? kioskDoc.data()! : {};
-  const status = currentMeta.status === "offline" ? "offline" : "online";
-
-  const secret = await resolveKioskSecret(kioskId);
   const windowIndex = getTimeWindowIndex(now);
   const remainingSeconds = getSecondsRemainingInWindow(now);
+  const refreshedAt = windowIndex * 30_000;
+
+  const requestedList: string[] | null = Array.isArray(request.data?.standIds)
+    ? request.data.standIds.filter((id: unknown): id is string => isValidStandId(id))
+    : null;
+  const requestedBuilding = request.data?.building;
+
+  // Batch mode for 3D nearby stands or Admin 150-stand live grid
+  if (
+    requestedList !== null ||
+    requestedBuilding === "ALL" ||
+    requestedBuilding === "AB1" ||
+    requestedBuilding === "AB2" ||
+    requestedBuilding === "AB3"
+  ) {
+    const allIds = listAllStandIds();
+    const targetIds: string[] = requestedList
+      ? Array.from(new Set(requestedList)).slice(0, 150)
+      : requestedBuilding && requestedBuilding !== "ALL"
+        ? allIds.filter((id) => id.startsWith(`${requestedBuilding}-`))
+        : allIds;
+
+    const [secretsSnap, metaSnap] = await Promise.all([
+      db.collection("kiosk_secrets").get(),
+      db.collection("kiosks").get(),
+    ]);
+
+    const secretMap = new Map<string, string>();
+    secretsSnap.forEach((docSnap) => {
+      const s = docSnap.data()?.secret;
+      if (typeof s === "string" && s.length >= 16) {
+        secretMap.set(docSnap.id, s);
+      }
+    });
+
+    const metaMap = new Map<string, { status: "online" | "offline"; rotatedAt?: number }>();
+    metaSnap.forEach((docSnap) => {
+      const d = docSnap.data();
+      metaMap.set(docSnap.id, {
+        status: d?.status === "offline" ? "offline" : "online",
+        rotatedAt: typeof d?.rotatedAt === "number" ? d.rotatedAt : undefined,
+      });
+    });
+
+    const stands: Record<
+      string,
+      {
+        standId: string;
+        row: "AB1" | "AB2" | "AB3";
+        status: "online" | "offline";
+        code: string | null;
+        rotatedAt?: number;
+      }
+    > = {};
+
+    for (const id of targetIds) {
+      const meta = metaMap.get(id);
+      const status = meta?.status || "online";
+      const secret = secretMap.get(id) || getConfiguredFallbackSecret(id, process.env);
+      const code = status === "online" ? generateLiveQrCode(secret, windowIndex) : null;
+      stands[id] = {
+        standId: id,
+        row: extractBuildingRow(id),
+        status,
+        code,
+        ...(meta?.rotatedAt ? { rotatedAt: meta.rotatedAt } : {}),
+      };
+    }
+
+    return {
+      stands,
+      windowIndex,
+      remainingSeconds,
+      refreshedAt,
+    };
+  }
+
+  // Single-target mode ({ standId } or { kioskId })
+  const targetId = request.data?.standId || request.data?.kioskId;
+  if (!isValidQrTargetId(targetId)) {
+    throw new HttpsError("invalid-argument", "Invalid standId or kioskId");
+  }
+
+  const row = extractBuildingRow(targetId);
+  const defaultName = isValidKioskId(targetId)
+    ? DEFAULT_KIOSK_METADATA[targetId].name
+    : `Stand ${targetId} Live QR`;
+
+  const targetRef = db.collection("kiosks").doc(targetId);
+  const targetDoc = await targetRef.get();
+  const currentMeta = targetDoc.exists ? targetDoc.data()! : {};
+  const status = currentMeta.status === "offline" ? "offline" : "online";
+
+  const secret = await resolveKioskSecret(targetId);
   const code = status === "online" ? generateLiveQrCode(secret, windowIndex) : null;
 
-  await kioskRef.set(
+  await targetRef.set(
     {
-      kioskId,
-      name: currentMeta.name || defaults.name,
-      row: defaults.row,
+      kioskId: targetId,
+      standId: isValidStandId(targetId) ? targetId : null,
+      name: currentMeta.name || defaultName,
+      row,
       status,
-      lastRefreshedAt: windowIndex * 30_000,
+      lastRefreshedAt: refreshedAt,
       updatedAt: now,
     },
     { merge: true }
   );
 
   return {
-    kioskId,
-    name: currentMeta.name || defaults.name,
-    row: defaults.row,
+    kioskId: targetId,
+    standId: isValidStandId(targetId) ? targetId : null,
+    name: currentMeta.name || defaultName,
+    row,
     status,
     code,
     remainingSeconds,
     windowIndex,
-    refreshedAt: windowIndex * 30_000,
+    refreshedAt,
   };
 });
 
 /**
- * Verify a scanned live kiosk QR code: verifyScan({ kioskId, code, standId? })
- * 1. Verified college Google user required.
- * 2. Per-user AND per-kiosk rate limits + full scan audit logging.
- * 3. Validates current and previous 30s HMAC windows using crypto.timingSafeEqual.
- * 4. Marks code as single-use in a Firestore transaction so two students cannot reuse it.
- * 5. Creates a 2-minute pending scan session before the existing PIN step.
+ * Verify a scanned live stand QR code: verifyScan({ standId, code, kioskId? })
+ * Works directly per stand without requiring a row kiosk.
  */
 export const verifyScan = onCall({ cors: true }, async (request) => {
   verifyAppCheck(request);
   const caller = requireCollegeUser(request);
 
-  const kioskId = request.data?.kioskId;
+  const rawStandId = request.data?.standId;
+  const rawKioskId = request.data?.kioskId;
+  const targetId = isValidStandId(rawStandId) && !rawKioskId ? rawStandId : rawKioskId || rawStandId;
   const code = request.data?.code;
   const requestedStandId =
-    typeof request.data?.standId === "string" && STAND_ID_REGEX.test(request.data.standId)
-      ? request.data.standId
-      : null;
+    typeof rawStandId === "string" && STAND_ID_REGEX.test(rawStandId) ? rawStandId : null;
 
-  if (!isValidKioskId(kioskId)) {
-    throw new HttpsError("invalid-argument", "Missing or invalid kioskId");
+  if (!isValidQrTargetId(targetId)) {
+    throw new HttpsError("invalid-argument", "Missing or invalid standId / kioskId");
   }
 
   try {
-    checkRateLimit(`scan_user_${caller.uid}`, 8, 60_000);
-    checkRateLimit(`scan_kiosk_${kioskId}`, 30, 60_000);
+    checkRateLimit(`scan_user_${caller.uid}`, 12, 60_000);
+    checkRateLimit(`scan_kiosk_${targetId}`, 30, 60_000);
   } catch (err) {
     await logScanAttempt({
-      kioskId,
+      kioskId: targetId,
       userId: caller.uid,
       email: caller.email,
       outcome: "rate_limited",
       reason: "Too many scan attempts",
-      standId: requestedStandId,
+      standId: requestedStandId || (isValidStandId(targetId) ? targetId : null),
     });
     throw err;
   }
 
   if (typeof code !== "string" || !code.trim()) {
     await logScanAttempt({
-      kioskId,
+      kioskId: targetId,
       userId: caller.uid,
       email: caller.email,
       outcome: "rejected",
       reason: "Empty or missing QR code",
-      standId: requestedStandId,
+      standId: requestedStandId || (isValidStandId(targetId) ? targetId : null),
     });
     throw new HttpsError("permission-denied", "QR expired, please scan again");
   }
 
   const now = Date.now();
-  const kioskDoc = await db.collection("kiosks").doc(kioskId).get();
-  if (kioskDoc.exists && kioskDoc.data()?.status === "offline") {
+  const targetDoc = await db.collection("kiosks").doc(targetId).get();
+  if (targetDoc.exists && targetDoc.data()?.status === "offline") {
     await logScanAttempt({
-      kioskId,
+      kioskId: targetId,
       userId: caller.uid,
       email: caller.email,
       outcome: "rejected",
-      reason: "Kiosk is offline",
-      standId: requestedStandId,
+      reason: "Stand QR screen is offline",
+      standId: requestedStandId || (isValidStandId(targetId) ? targetId : null),
     });
-    throw new HttpsError("failed-precondition", `${kioskId} is currently offline.`);
+    throw new HttpsError("failed-precondition", `${targetId} live QR screen is currently offline.`);
   }
 
-  const secret = await resolveKioskSecret(kioskId);
+  const secret = await resolveKioskSecret(targetId);
   const verification = verifyLiveQrCode(secret, code, now);
 
   if (!verification.valid || verification.matchedWindow === null) {
     await logScanAttempt({
-      kioskId,
+      kioskId: targetId,
       userId: caller.uid,
       email: caller.email,
       outcome: "rejected",
       reason: "Invalid or expired QR code",
-      standId: requestedStandId,
+      standId: requestedStandId || (isValidStandId(targetId) ? targetId : null),
     });
     throw new HttpsError("permission-denied", "QR expired, please scan again");
   }
 
-  const defaults = DEFAULT_KIOSK_METADATA[kioskId];
+  const row = extractBuildingRow(targetId);
+  const resolvedStandId = isValidStandId(targetId) ? targetId : requestedStandId;
   const normalizedCode = code.trim().toLowerCase();
-  const usedCodeDocId = `${kioskId}_${verification.matchedWindow}_${normalizedCode}`;
+  const usedCodeDocId = `${targetId}_${verification.matchedWindow}_${normalizedCode}`;
 
-  if (requestedStandId && !requestedStandId.startsWith(defaults.row)) {
+  if (resolvedStandId && !resolvedStandId.startsWith(row)) {
     throw new HttpsError(
       "invalid-argument",
-      `Stand ${requestedStandId} does not belong to ${defaults.row} row kiosk`
+      `Stand ${resolvedStandId} does not belong to ${row} row`
     );
   }
 
@@ -380,7 +463,8 @@ export const verifyScan = onCall({ cors: true }, async (request) => {
     }
 
     transaction.set(usedRef, {
-      kioskId,
+      kioskId: targetId,
+      standId: resolvedStandId,
       windowIndex: verification.matchedWindow,
       code: normalizedCode,
       usedByUid: caller.uid,
@@ -393,9 +477,9 @@ export const verifyScan = onCall({ cors: true }, async (request) => {
       id: scanRef.id,
       userId: caller.uid,
       userEmail: caller.email,
-      kioskId,
-      row: defaults.row,
-      standId: requestedStandId,
+      kioskId: targetId,
+      row,
+      standId: resolvedStandId,
       status: "pending_pin",
       createdAt: now,
       expiresAt,
@@ -410,62 +494,67 @@ export const verifyScan = onCall({ cors: true }, async (request) => {
 
   if (txResult.replay) {
     await logScanAttempt({
-      kioskId,
+      kioskId: targetId,
       userId: caller.uid,
       email: caller.email,
       outcome: "replay_rejected",
       reason: "Live QR code already used once",
-      standId: requestedStandId,
+      standId: resolvedStandId,
     });
     throw new HttpsError("permission-denied", "QR expired, please scan again");
   }
 
   await logScanAttempt({
-    kioskId,
+    kioskId: targetId,
     userId: caller.uid,
     email: caller.email,
     outcome: "accepted",
-    standId: requestedStandId,
+    standId: resolvedStandId,
   });
 
   return {
     success: true,
     scanSessionId: txResult.scanSessionId,
-    kioskId,
-    row: defaults.row,
-    standId: requestedStandId,
+    kioskId: targetId,
+    row,
+    standId: resolvedStandId,
     expiresAt: txResult.expiresAt,
   };
 });
 
 /**
- * Admin-only: Rotate a kiosk's server-side HMAC secret.
+ * Admin-only: Rotate a stand or kiosk server-side HMAC secret.
  */
 export const rotateKioskSecret = onCall({ cors: true }, async (request) => {
   verifyAppCheck(request);
   const adminCaller = requireAdmin(request);
 
-  const kioskId = request.data?.kioskId;
-  if (!isValidKioskId(kioskId)) {
-    throw new HttpsError("invalid-argument", "Invalid kioskId");
+  const targetId = request.data?.standId || request.data?.kioskId;
+  if (!isValidQrTargetId(targetId)) {
+    throw new HttpsError("invalid-argument", "Invalid standId or kioskId");
   }
 
   const now = Date.now();
   const newSecret = crypto.randomBytes(32).toString("hex");
-  const defaults = DEFAULT_KIOSK_METADATA[kioskId];
+  const row = extractBuildingRow(targetId);
+  const name = isValidKioskId(targetId)
+    ? DEFAULT_KIOSK_METADATA[targetId].name
+    : `Stand ${targetId} Live QR`;
 
-  await db.collection("kiosk_secrets").doc(kioskId).set({
-    kioskId,
+  await db.collection("kiosk_secrets").doc(targetId).set({
+    kioskId: targetId,
+    standId: isValidStandId(targetId) ? targetId : null,
     secret: newSecret,
     rotatedAt: now,
     rotatedByUid: adminCaller.uid,
   });
 
-  await db.collection("kiosks").doc(kioskId).set(
+  await db.collection("kiosks").doc(targetId).set(
     {
-      kioskId,
-      name: defaults.name,
-      row: defaults.row,
+      kioskId: targetId,
+      standId: isValidStandId(targetId) ? targetId : null,
+      name,
+      row,
       status: "online",
       rotatedAt: now,
       lastRefreshedAt: getTimeWindowIndex(now) * 30_000,
@@ -475,39 +564,45 @@ export const rotateKioskSecret = onCall({ cors: true }, async (request) => {
 
   await db.collection("activity_logs").add({
     type: "kiosk_secret_rotated",
-    kioskId,
+    kioskId: targetId,
     userId: adminCaller.uid,
     timestamp: now,
   });
 
   return {
     success: true,
-    kioskId,
+    kioskId: targetId,
+    standId: isValidStandId(targetId) ? targetId : null,
     rotatedAt: now,
-    message: `Secret rotated for ${kioskId}. Previous QR codes are now invalid.`,
+    message: `Secret rotated for ${targetId}. Previous QR codes are now invalid.`,
   };
 });
 
 /**
- * Admin-only: Toggle kiosk online/offline status.
+ * Admin-only: Toggle stand/kiosk online/offline status.
  */
 export const updateKioskStatus = onCall({ cors: true }, async (request) => {
   verifyAppCheck(request);
   const adminCaller = requireAdmin(request);
 
-  const kioskId = request.data?.kioskId;
+  const targetId = request.data?.standId || request.data?.kioskId;
   const status = request.data?.status;
-  if (!isValidKioskId(kioskId) || (status !== "online" && status !== "offline")) {
-    throw new HttpsError("invalid-argument", "Invalid kioskId or status (online/offline)");
+  if (!isValidQrTargetId(targetId) || (status !== "online" && status !== "offline")) {
+    throw new HttpsError("invalid-argument", "Invalid standId/kioskId or status (online/offline)");
   }
 
   const now = Date.now();
-  const defaults = DEFAULT_KIOSK_METADATA[kioskId];
-  await db.collection("kiosks").doc(kioskId).set(
+  const row = extractBuildingRow(targetId);
+  const name = isValidKioskId(targetId)
+    ? DEFAULT_KIOSK_METADATA[targetId].name
+    : `Stand ${targetId} Live QR`;
+
+  await db.collection("kiosks").doc(targetId).set(
     {
-      kioskId,
-      name: defaults.name,
-      row: defaults.row,
+      kioskId: targetId,
+      standId: isValidStandId(targetId) ? targetId : null,
+      name,
+      row,
       status,
       updatedAt: now,
       updatedByUid: adminCaller.uid,
@@ -515,7 +610,7 @@ export const updateKioskStatus = onCall({ cors: true }, async (request) => {
     { merge: true }
   );
 
-  return { success: true, kioskId, status };
+  return { success: true, kioskId: targetId, status };
 });
 
 export interface LockBicycleRequest {
@@ -581,10 +676,15 @@ export const lockBicycle = onCall({ cors: true }, async (request) => {
       if (scanData.status !== "pending_pin" || now > scanData.expiresAt) {
         throw new HttpsError("permission-denied", "QR expired, please scan again");
       }
-      if (scanData.row && !standId.startsWith(scanData.row)) {
+      if (scanData.standId && scanData.standId !== standId) {
         throw new HttpsError(
           "invalid-argument",
-          `Please select a stand in the ${scanData.row} row for this kiosk scan`
+          `This QR scan belongs to Stand ${scanData.standId}, not ${standId}`
+        );
+      } else if (scanData.row && !standId.startsWith(scanData.row)) {
+        throw new HttpsError(
+          "invalid-argument",
+          `Please select a stand in the ${scanData.row} row for this scan`
         );
       }
     }

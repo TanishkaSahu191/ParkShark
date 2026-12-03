@@ -1,8 +1,7 @@
 import { create } from "zustand";
-import type { KioskId } from "@/services/kioskService";
 
-export interface KioskScreenState {
-  kioskId: KioskId;
+export interface StandLiveScreenState {
+  standId: string;
   row: "AB1" | "AB2" | "AB3";
   status: "online" | "offline";
   code: string | null;
@@ -10,23 +9,19 @@ export interface KioskScreenState {
   refreshedAt: number;
 }
 
+export interface PendingScanSession {
+  scanSessionId: string;
+  standId: string;
+  row: "AB1" | "AB2" | "AB3";
+  expiresAt: number;
+}
+
 interface KioskStoreState {
-  screens: Partial<Record<KioskId, KioskScreenState>>;
-  pendingScanSession: {
-    scanSessionId: string;
-    kioskId: KioskId;
-    row: "AB1" | "AB2" | "AB3";
-    expiresAt: number;
-  } | null;
-  setScreenState: (screen: KioskScreenState) => void;
-  setPendingScanSession: (
-    session: {
-      scanSessionId: string;
-      kioskId: KioskId;
-      row: "AB1" | "AB2" | "AB3";
-      expiresAt: number;
-    } | null
-  ) => void;
+  screens: Record<string, StandLiveScreenState>;
+  pendingScanSession: PendingScanSession | null;
+  setScreenState: (screen: StandLiveScreenState) => void;
+  setBatchScreens: (screens: Record<string, StandLiveScreenState>) => void;
+  setPendingScanSession: (session: PendingScanSession | null) => void;
 }
 
 export const useKioskStore = create<KioskStoreState>((set) => ({
@@ -37,7 +32,15 @@ export const useKioskStore = create<KioskStoreState>((set) => ({
     set((state) => ({
       screens: {
         ...state.screens,
-        [screen.kioskId]: screen,
+        [screen.standId]: screen,
+      },
+    })),
+
+  setBatchScreens: (batch) =>
+    set((state) => ({
+      screens: {
+        ...state.screens,
+        ...batch,
       },
     })),
 

@@ -21,7 +21,7 @@ import { useUIStore } from "@/store/useUIStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useKioskStore } from "@/store/useKioskStore";
 import { callLockBicycle } from "@/services/lockService";
-import { fetchLiveKioskQr, verifyKioskScan, type KioskId } from "@/services/kioskService";
+import { fetchStandLiveQr, verifyStandLiveScan } from "@/services/kioskService";
 import { parseAndVerifyQRPayload, generateStandToken } from "@/utils/qr";
 
 interface LockScreenProps {
@@ -40,18 +40,18 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
   const activeScanForStand =
     pendingScanSession &&
     stand &&
-    pendingScanSession.row === stand.building &&
+    pendingScanSession.standId === stand.id &&
     Date.now() <= pendingScanSession.expiresAt
       ? pendingScanSession
       : null;
 
-  // Scan state (auto-verified when coming from row live QR kiosk)
+  // Scan state (auto-verified when coming from 3D stand live QR)
   const [scanned, setScanned] = useState(Boolean(activeScanForStand));
   const [scannedToken, setScannedToken] = useState<string>("");
   const [scanMode, setScanMode] = useState<"camera" | "manual" | "verified">(
     activeScanForStand ? "verified" : "manual"
   );
-  const [isVerifyingKiosk, setIsVerifyingKiosk] = useState(false);
+  const [isVerifyingStandQr, setIsVerifyingStandQr] = useState(false);
 
   useEffect(() => {
     if (activeScanForStand && !scanned) {
@@ -191,24 +191,37 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
     }
   };
 
-  // Handle scanned QR payload
+  // Handle scanned QR payload (supports live 30s stand QR and printable stand QR)
   const handleScanSuccess = async (rawText: string) => {
     const verified = parseAndVerifyQRPayload(rawText);
     if (verified.valid && verified.standId) {
+      if (verified.liveCode) {
+        const res = await verifyStandLiveScan(verified.standId, verified.liveCode);
+        if (!res.success || !res.scanSessionId) {
+          setError(res.error || "QR expired, please scan again");
+          return;
+        }
+        setPendingScanSession({
+          scanSessionId: res.scanSessionId,
+          standId: verified.standId,
+          row: res.row,
+          expiresAt: res.expiresAt || Date.now() + 120_000,
+        });
+      }
       await stopCamera();
       setScanned(true);
       setScannedToken(verified.token || generateStandToken(verified.standId));
       setScanMode("verified");
       setError(null);
-      showToast(`QR Code Scanned! Stand ${verified.standId} is available.`, "success");
+      showToast(`QR Code Scanned! Stand ${verified.standId} is ready to lock.`, "success");
       setTimeout(() => pinRefs.current[0]?.focus(), 150);
     } else {
-      setError(verified.error || "Unrecognized stand QR code. Please scan a valid ParkShark placard.");
+      setError(verified.error || "Unrecognized stand QR code. Please scan a valid ParkShark stand QR.");
     }
   };
 
   // Manual fallback submission
-  const handleManualSubmit = (e?: React.FormEvent) => {
+  const handleManualSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const candidate = manualCodeInput.trim() || stand?.id || standId;
     if (!candidate) {
@@ -218,50 +231,66 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
 
     const verified = parseAndVerifyQRPayload(candidate);
     if (verified.valid && verified.standId) {
+      if (verified.liveCode) {
+        const res = await verifyStandLiveScan(verified.standId, verified.liveCode);
+        if (!res.success || !res.scanSessionId) {
+          setError(res.error || "QR expired, please scan again");
+          return;
+        }
+        setPendingScanSession({
+          scanSessionId: res.scanSessionId,
+          standId: verified.standId,
+          row: res.row,
+          expiresAt: res.expiresAt || Date.now() + 120_000,
+        });
+      }
       stopCamera().catch(() => {});
       setScanned(true);
       setScannedToken(verified.token || generateStandToken(verified.standId));
       setScanMode("verified");
       setError(null);
-      showToast(`QR Code Verified! Stand ${verified.standId} is available.`, "success");
+      showToast(`QR Code Verified! Stand ${verified.standId} is ready to lock.`, "success");
       setTimeout(() => pinRefs.current[0]?.focus(), 150);
     } else {
       setError("Invalid stand ID. Format should be like AB1-01 to AB3-50.");
     }
   };
 
-  // 3D world kiosk live QR verification
-  const handleVerifyRowKiosk = async () => {
+  // Independent per-stand 3D live QR verification
+  const handleVerifyStandLiveQr = async () => {
     if (!stand) return;
-    const kioskId = `KIOSK-${stand.building}` as KioskId;
-    setIsVerifyingKiosk(true);
+    setIsVerifyingStandQr(true);
     setError(null);
     try {
-      const live = await fetchLiveKioskQr(kioskId);
-      if (!live.code) {
-        setError(`${kioskId} is currently offline.`);
+      let code = useKioskStore.getState().screens[stand.id]?.code || null;
+      if (!code) {
+        const live = await fetchStandLiveQr(stand.id);
+        code = live.code;
+      }
+      if (!code) {
+        setError(`Stand ${stand.id} live QR screen is currently offline.`);
         return;
       }
-      const res = await verifyKioskScan(kioskId, live.code, stand.id);
+      const res = await verifyStandLiveScan(stand.id, code);
       if (!res.success || !res.scanSessionId) {
         setError(res.error || "QR expired, please scan again");
         return;
       }
       setPendingScanSession({
         scanSessionId: res.scanSessionId,
-        kioskId,
+        standId: stand.id,
         row: res.row,
         expiresAt: res.expiresAt || Date.now() + 120_000,
       });
       await stopCamera();
       setScanned(true);
       setScanMode("verified");
-      showToast(`Live QR verified at ${kioskId}!`, "success");
+      showToast(`Live QR verified on Stand ${stand.id}!`, "success");
       setTimeout(() => pinRefs.current[0]?.focus(), 150);
     } catch (err: any) {
       setError(err?.message || "QR expired, please scan again");
     } finally {
-      setIsVerifyingKiosk(false);
+      setIsVerifyingStandQr(false);
     }
   };
 
@@ -433,7 +462,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
               <div>
                 <div className="font-extrabold text-sm text-slate-900 dark:text-white">
                   {activeScanForStand
-                    ? `Live Kiosk Verified (${activeScanForStand.kioskId})`
+                    ? `Stand Live QR Verified (${stand.id})`
                     : `QR Code Scanned! Stand ${stand.id} is available.`}
                 </div>
                 <div className="text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1 font-mono">
@@ -441,7 +470,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
                   <span>
                     {activeScanForStand
                       ? `2-Min Check-In Session • Set PIN for ${stand.id}`
-                      : "Token Verified • Ready to Lock"}
+                      : "Stand Token Verified • Ready to Lock"}
                   </span>
                 </div>
               </div>
@@ -452,29 +481,29 @@ export const LockScreen: React.FC<LockScreenProps> = ({ standId, onNavigate }) =
                 setScanned(false);
                 setScanMode("camera");
               }}
-              className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white underline"
+              className="text-[11px] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white underline"
             >
               Re-scan
             </button>
           </div>
         ) : (
-          /* Step 1: Row Kiosk Verification + optional fallback */
+          /* Step 1: Per-Stand Live / Printable QR Verification */
           <div className="mb-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                1. Row Kiosk Verification
+                1. Stand QR Verification
               </label>
               <Button
-                id="verify-row-kiosk-btn"
+                id="verify-stand-qr-btn"
                 type="button"
                 size="sm"
                 variant="primary"
-                isLoading={isVerifyingKiosk}
-                onClick={() => void handleVerifyRowKiosk()}
+                isLoading={isVerifyingStandQr}
+                onClick={() => void handleVerifyStandLiveQr()}
                 leftIcon={<QrCode className="size-3.5" />}
                 className="text-xs"
               >
-                Verify Live Kiosk ({`KIOSK-${stand.building}`})
+                Verify Live QR ({stand.id})
               </Button>
             </div>
 

@@ -8,8 +8,7 @@ import { useBikesStore } from "@/store/useBikesStore";
 import { useUIStore } from "@/store/useUIStore";
 import { useKioskStore } from "@/store/useKioskStore";
 import { groupStandsByBuilding, calculateDistance2D } from "@/utils/distance";
-import { fetchLiveKioskQr, verifyKioskScan, type KioskId } from "@/services/kioskService";
-import { KIOSKS, type KioskSpec } from "@/campus/world";
+import { fetchStandLiveQr, verifyStandLiveScan } from "@/services/kioskService";
 import { sim } from "@/campus/sim";
 
 interface CampusScreenProps {
@@ -27,28 +26,18 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
     setShowLocationTracer,
   } = useBikesStore();
   const { showToast } = useUIStore();
-  const kioskScreens = useKioskStore((s) => s.screens);
+  const standLiveScreens = useKioskStore((s) => s.screens);
   const setPendingScanSession = useKioskStore((s) => s.setPendingScanSession);
 
   const [nearest, setNearest] = useState<{ stand: any; distance: number } | null>(null);
-  const [nearestKiosk, setNearestKiosk] = useState<{ spec: KioskSpec; distance: number } | null>(null);
-  const [isVerifyingKiosk, setIsVerifyingKiosk] = useState(false);
+  const [isVerifyingStand, setIsVerifyingStand] = useState(false);
   const [showAllStands, setShowAllStands] = useState(false);
   const [selectedBuildingTab, setSelectedBuildingTab] = useState<"ALL" | "AB1" | "AB2" | "AB3">("ALL");
 
-  // Dynamically update nearest stand & nearest row kiosk as player traverses campus
+  // Dynamically update nearest available stand as player traverses campus
   useEffect(() => {
     const updateNearest = () => {
       setNearest(getNearestAvailableStand(sim.x, sim.z));
-
-      let bestKiosk: { spec: KioskSpec; distance: number } | null = null;
-      for (const spec of KIOSKS) {
-        const dist = calculateDistance2D(sim.x, sim.z, spec.x, spec.z);
-        if (!bestKiosk || dist < bestKiosk.distance) {
-          bestKiosk = { spec, distance: Math.round(dist * 10) / 10 };
-        }
-      }
-      setNearestKiosk(bestKiosk);
     };
 
     updateNearest();
@@ -56,34 +45,32 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
     return () => clearInterval(interval);
   }, [getNearestAvailableStand, playerPosition]);
 
-  const isNearKiosk = Boolean(nearestKiosk && nearestKiosk.distance <= 3.4);
   const isNearRack = Boolean(nearest && nearest.distance <= 2.5);
 
-  const handleKioskScan = useCallback(
-    async (kioskId: KioskId, row: "AB1" | "AB2" | "AB3") => {
-      if (isVerifyingKiosk) return;
-      const targetStand =
-        stands.find((s) => s.building === row && s.id === selectedStandId && s.status === "available") ||
-        stands.find((s) => s.building === row && s.status === "available");
-
-      if (!targetStand) {
-        showToast(`All stands in ${row} row are currently occupied or out of service.`, "error");
+  const handleStandLiveScan = useCallback(
+    async (standId: string) => {
+      if (isVerifyingStand) return;
+      const targetStand = stands.find((s) => s.id === standId);
+      if (!targetStand) return;
+      if (targetStand.status !== "available") {
+        showToast(`Stand ${standId} is currently ${targetStand.status}.`, "error");
         return;
       }
 
-      setIsVerifyingKiosk(true);
+      setIsVerifyingStand(true);
       try {
-        let code = kioskScreens[kioskId]?.code || null;
+        let code = standLiveScreens[standId]?.code || null;
         if (!code) {
-          const live = await fetchLiveKioskQr(kioskId);
+          const live = await fetchStandLiveQr(standId);
           code = live.code;
         }
         if (!code) {
-          showToast(`${kioskId} is currently offline.`, "error");
+          showToast(`Live QR screen on ${standId} is offline. Enter code manually to lock.`, "info");
+          onNavigate(`/lock/${standId}`);
           return;
         }
 
-        const res = await verifyKioskScan(kioskId, code, targetStand.id);
+        const res = await verifyStandLiveScan(standId, code);
         if (!res.success || !res.scanSessionId) {
           showToast(res.error || "QR expired, please scan again", "error");
           return;
@@ -91,51 +78,50 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
 
         setPendingScanSession({
           scanSessionId: res.scanSessionId,
-          kioskId,
-          row,
+          standId,
+          row: targetStand.building,
           expiresAt: res.expiresAt || Date.now() + 120_000,
         });
-        showToast(`Live QR verified at ${kioskId}! Set your PIN for Stand ${targetStand.id}.`, "success");
-        onNavigate(`/lock/${targetStand.id}`);
+        showToast(`Live QR verified on Stand ${standId}! Set your PIN to lock.`, "success");
+        onNavigate(`/lock/${standId}`);
       } catch (err: any) {
         showToast(err?.message || "QR expired, please scan again", "error");
       } finally {
-        setIsVerifyingKiosk(false);
+        setIsVerifyingStand(false);
       }
     },
-    [isVerifyingKiosk, stands, selectedStandId, kioskScreens, setPendingScanSession, showToast, onNavigate]
+    [isVerifyingStand, stands, standLiveScreens, setPendingScanSession, showToast, onNavigate]
   );
 
   useEffect(() => {
-    const onKioskTap = (e: Event) => {
-      const detail = (e as CustomEvent<{ kioskId: KioskId; row: "AB1" | "AB2" | "AB3" }>).detail;
-      if (detail?.kioskId) {
-        void handleKioskScan(detail.kioskId, detail.row);
+    const onStandTap = (e: Event) => {
+      const detail = (e as CustomEvent<{ standId: string }>).detail;
+      if (!detail?.standId) return;
+      const target = stands.find((s) => s.id === detail.standId);
+      if (!target) return;
+      const dist = calculateDistance2D(sim.x, sim.z, target.position.x, target.position.z);
+      if (dist <= 3.5 && target.status === "available") {
+        void handleStandLiveScan(detail.standId);
       }
     };
-    window.addEventListener("parkshark-kiosk-tap", onKioskTap);
-    return () => window.removeEventListener("parkshark-kiosk-tap", onKioskTap);
-  }, [handleKioskScan]);
+    window.addEventListener("parkshark-stand-tap", onStandTap);
+    return () => window.removeEventListener("parkshark-stand-tap", onStandTap);
+  }, [stands, handleStandLiveScan]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === "KeyE" || e.key === "e" || e.key === "E") {
         const active = document.activeElement;
         if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return;
-        if (isNearKiosk && nearestKiosk) {
-          e.preventDefault();
-          void handleKioskScan(nearestKiosk.spec.kioskId as KioskId, nearestKiosk.spec.row);
-          return;
-        }
         if (isNearRack && nearest) {
           e.preventDefault();
-          onNavigate(`/lock/${nearest.stand.id}`);
+          void handleStandLiveScan(nearest.stand.id);
         }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isNearKiosk, nearestKiosk, isNearRack, nearest, handleKioskScan, onNavigate]);
+  }, [isNearRack, nearest, handleStandLiveScan]);
 
   // Group stands by building with free counts (Requirement 4)
   const buildingSummaries = groupStandsByBuilding(stands);
@@ -249,70 +235,39 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
         </div>
       )}
 
-      {/* Live QR Row Kiosk Prompt (takes priority when standing beside a row kiosk) */}
-      {isNearKiosk && nearestKiosk ? (
+      {/* Per-Stand Live QR Proximity Prompt */}
+      {isNearRack && nearest && (
         <div className="pointer-events-auto self-center max-w-sm w-full animate-bounce-short z-30">
           <button
-            id="kiosk-scan-banner"
+            id="stand-scan-banner"
             type="button"
-            disabled={isVerifyingKiosk}
-            onClick={() =>
-              void handleKioskScan(nearestKiosk.spec.kioskId as KioskId, nearestKiosk.spec.row)
-            }
-            className="w-full flex items-center justify-between p-3 rounded-2xl bg-[#0f223d] hover:bg-[#16325b] text-white shadow-2xl border-2 border-sky-400/80 transition-all active:scale-95 group"
+            disabled={isVerifyingStand}
+            onClick={() => void handleStandLiveScan(nearest.stand.id)}
+            className="w-full flex items-center justify-between p-3 rounded-2xl bg-[#1d4ed8] hover:bg-blue-600 text-white shadow-2xl border-2 border-white/60 transition-all active:scale-95 group"
           >
             <div className="flex items-center gap-3">
-              <div className="size-9 rounded-xl bg-sky-500/25 flex items-center justify-center font-black font-mono text-base border border-sky-400/40 text-sky-300">
+              <div className="size-9 rounded-xl bg-white/20 flex items-center justify-center font-black font-mono text-base border border-white/30 text-white">
                 E
               </div>
               <div className="text-left">
                 <div className="font-extrabold text-sm flex items-center gap-1.5 text-white">
-                  <span>{isVerifyingKiosk ? "Verifying Live QR..." : "Press E to scan / Tap to scan"}</span>
+                  <span>{isVerifyingStand ? "Verifying Live QR..." : "Press E to scan / Tap to scan"}</span>
                   <span className="text-[10px] bg-emerald-400 text-slate-900 font-bold px-1.5 py-0.5 rounded-full font-mono">
-                    {nearestKiosk.spec.kioskId}
+                    {nearest.stand.id}
                   </span>
                 </div>
-                <div className="text-[11px] text-sky-200 flex items-center gap-1.5">
-                  <Radio className="size-3 text-emerald-400" />
+                <div className="text-[11px] text-blue-100 flex items-center gap-1.5">
+                  <Radio className="size-3 text-emerald-300" />
                   <span>
-                    Live QR (simulated) &bull; Refreshes in{" "}
-                    {kioskScreens[nearestKiosk.spec.kioskId as KioskId]?.remainingSeconds ?? 30}s
+                    Stand Live QR &bull; Refreshes in{" "}
+                    {standLiveScreens[nearest.stand.id]?.remainingSeconds ?? 30}s
                   </span>
                 </div>
               </div>
             </div>
-            <QrCode className="size-5 shrink-0 text-sky-300 group-hover:scale-110 transition-transform" />
+            <QrCode className="size-5 shrink-0 text-white group-hover:scale-110 transition-transform" />
           </button>
         </div>
-      ) : (
-        isNearRack &&
-        nearest && (
-          <div className="pointer-events-auto self-center max-w-sm w-full animate-bounce-short z-30">
-            <button
-              type="button"
-              onClick={() => onNavigate(`/lock/${nearest.stand.id}`)}
-              className="w-full flex items-center justify-between p-3 rounded-2xl bg-[#1d4ed8] hover:bg-blue-600 text-white shadow-2xl border-2 border-white/60 transition-all active:scale-95 group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="size-9 rounded-xl bg-white/20 flex items-center justify-center font-black font-mono text-base border border-white/30 text-white">
-                  E
-                </div>
-                <div className="text-left">
-                  <div className="font-extrabold text-sm flex items-center gap-1.5 text-white">
-                    <span>Press E to scan / Tap to scan</span>
-                    <span className="text-[10px] bg-emerald-400 text-slate-900 font-bold px-1.5 py-0.5 rounded-full font-mono">
-                      Stand {nearest.stand.id}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-blue-100">
-                    {nearest.stand.building} Section &bull; {nearest.distance}m away
-                  </div>
-                </div>
-              </div>
-              <QrCode className="size-5 shrink-0 text-white group-hover:scale-110 transition-transform" />
-            </button>
-          </div>
-        )
       )}
 
       {/* 3. Floating Bottom Card: Nearest Available Stand (sits cleanly above BottomTabBar on all viewports) */}

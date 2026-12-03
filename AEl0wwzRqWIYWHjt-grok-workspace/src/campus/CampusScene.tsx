@@ -1,7 +1,6 @@
 import React from "react";
 import { Sky } from "@react-three/drei";
 import { BikeRacks } from "./BikeRacks";
-import { KioskMachines } from "./KioskMachine";
 import { Player } from "./Player";
 import { RemotePlayers } from "./RemotePlayers";
 import { Scenery } from "./Scenery";
@@ -67,7 +66,6 @@ export function CampusScene() {
       <Scenery />
       <Structures />
       <BikeRacks />
-      <KioskMachines />
       <NavigationPath />
       <Player />
       <RemotePlayers />

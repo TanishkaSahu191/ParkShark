@@ -9,6 +9,8 @@ import { useBikesStore } from "@/store/useBikesStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { subscribeToStands } from "@/services/standsService";
 import { createLowPolyBicycleGeometry } from "./BicycleGeometry";
+import { StandLiveQrScreens } from "./StandLiveQrScreens";
+import type { StandStatus } from "@/data/stands";
 
 const COLS = 10;
 const CELL_W = 320;
@@ -106,10 +108,10 @@ function makeStandLabelAtlas(labels: string[]) {
     g.textAlign = "center";
     g.fillText(label, cx0 + cardW / 2, cy0 + 70);
 
-    // Helper caption (directs to row kiosk instead of static stand QR)
+    // Helper caption
     g.fillStyle = "#475569";
-    g.font = "600 12px sans-serif";
-    g.fillText("Scan at Row Live QR Kiosk", cx0 + cardW / 2, cy0 + 108);
+    g.font = "bold 12px sans-serif";
+    g.fillText("Walk Near for Live QR Code", cx0 + cardW / 2, cy0 + 108);
   }
 
   tex.needsUpdate = true;
@@ -284,9 +286,9 @@ export function BikeRacks() {
       dummy.updateMatrix();
       plates.setMatrixAt(i, dummy.matrix);
 
-      // Compact backing badge frame (subtle bezel behind placard)
-      dummy.position.set(slot.x, 1.24, markerZ - slot.face * 0.028);
-      dummy.scale.set(0.80, 0.38, 0.045);
+      // Compact backing badge frame (nested inside live QR bezel when near)
+      dummy.position.set(slot.x, 1.24, markerZ - slot.face * 0.018);
+      dummy.scale.set(0.76, 0.34, 0.03);
       dummy.updateMatrix();
       backs.setMatrixAt(i, dummy.matrix);
 
@@ -525,6 +527,29 @@ export function BikeRacks() {
     ? SLOTS.find((s) => s.id === activeSession.standId)
     : null;
 
+  const gridPx = Math.round(playerPosition.x);
+  const gridPz = Math.round(playerPosition.z);
+
+  const nearbyQrSlots = useMemo(() => {
+    const withDist = SLOTS.map((slot) => ({
+      slot,
+      dist: Math.hypot(slot.x - gridPx, slot.z - gridPz),
+    }))
+      .filter(({ slot, dist }) => dist <= LABEL_PROXIMITY_METERS || slot.id === selectedStandId)
+      .sort((a, b) => a.dist - b.dist)
+      .slice(0, 8)
+      .map((entry) => entry.slot);
+    return withDist;
+  }, [gridPx, gridPz, selectedStandId]);
+
+  const standStatusMap = useMemo(() => {
+    const map: Record<string, StandStatus> = {};
+    for (const s of standsData) {
+      map[s.id] = s.status;
+    }
+    return map;
+  }, [standsData]);
+
   const handlePointerDown = (e: any) => {
     e.stopPropagation();
     if (e.instanceId !== undefined && e.instanceId < SLOTS.length) {
@@ -586,6 +611,13 @@ export function BikeRacks() {
       <primitive object={built.markerPosts} />
       <primitive object={built.statusLeds} onPointerDown={handlePointerDown} />
       <primitive object={built.bicycles} />
+
+      {/* Live 30s Rotating QR Display Screens mounted on nearby individual stands */}
+      <StandLiveQrScreens
+        nearbySlots={nearbyQrSlots}
+        standStatuses={standStatusMap}
+        selectedStandId={selectedStandId}
+      />
 
       {/* Soft Glowing Outline Highlight on Targeted / Selected Stand */}
       {targetedStand && (

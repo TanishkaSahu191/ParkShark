@@ -3,9 +3,11 @@ import { collection, onSnapshot, type Unsubscribe } from "firebase/firestore";
 import { db, functions } from "./firebase";
 
 export type KioskId = "KIOSK-AB1" | "KIOSK-AB2" | "KIOSK-AB3";
+export type QrTargetId = string;
 
 export interface LiveQrResponse {
-  kioskId: KioskId;
+  kioskId: string;
+  standId?: string | null;
   name: string;
   row: "AB1" | "AB2" | "AB3";
   status: "online" | "offline";
@@ -15,10 +17,25 @@ export interface LiveQrResponse {
   refreshedAt: number;
 }
 
+export interface StandLiveQrItem {
+  standId: string;
+  row: "AB1" | "AB2" | "AB3";
+  status: "online" | "offline";
+  code: string | null;
+  rotatedAt?: number;
+}
+
+export interface BatchLiveQrResponse {
+  stands: Record<string, StandLiveQrItem>;
+  windowIndex: number;
+  remainingSeconds: number;
+  refreshedAt: number;
+}
+
 export interface VerifyScanResult {
   success: boolean;
   scanSessionId?: string;
-  kioskId: KioskId;
+  kioskId: string;
   row: "AB1" | "AB2" | "AB3";
   standId?: string | null;
   expiresAt?: number;
@@ -26,7 +43,8 @@ export interface VerifyScanResult {
 }
 
 export interface KioskMetadataDoc {
-  kioskId: KioskId;
+  kioskId: string;
+  standId?: string | null;
   name: string;
   row: "AB1" | "AB2" | "AB3";
   status: "online" | "offline";
@@ -34,66 +52,118 @@ export interface KioskMetadataDoc {
   rotatedAt?: number;
 }
 
-export async function fetchLiveKioskQr(kioskId: KioskId): Promise<LiveQrResponse> {
-  const fn = httpsCallable<{ kioskId: KioskId }, LiveQrResponse>(functions, "getLiveQr");
-  const result = await fn({ kioskId });
+export async function fetchStandLiveQr(standId: string): Promise<LiveQrResponse> {
+  const fn = httpsCallable<{ standId: string }, LiveQrResponse>(functions, "getLiveQr");
+  const result = await fn({ standId });
   return result.data;
 }
 
+export async function fetchBatchStandLiveQrs(
+  params: { standIds?: string[]; building?: "ALL" | "AB1" | "AB2" | "AB3" }
+): Promise<BatchLiveQrResponse> {
+  const fn = httpsCallable<
+    { standIds?: string[]; building?: "ALL" | "AB1" | "AB2" | "AB3" },
+    BatchLiveQrResponse
+  >(functions, "getLiveQr");
+  const result = await fn(params);
+  return result.data;
+}
+
+export async function fetchLiveKioskQr(kioskId: string): Promise<LiveQrResponse> {
+  const fn = httpsCallable<{ kioskId?: string; standId?: string }, LiveQrResponse>(
+    functions,
+    "getLiveQr"
+  );
+  const result = await fn(kioskId.startsWith("KIOSK-") ? { kioskId } : { standId: kioskId });
+  return result.data;
+}
+
+export async function verifyStandLiveScan(
+  standId: string,
+  code: string
+): Promise<VerifyScanResult> {
+  try {
+    const fn = httpsCallable<{ standId: string; code: string }, VerifyScanResult>(
+      functions,
+      "verifyScan"
+    );
+    const result = await fn({ standId, code });
+    return result.data;
+  } catch (err: any) {
+    return {
+      success: false,
+      kioskId: standId,
+      standId,
+      row: standId.slice(0, 3) as "AB1" | "AB2" | "AB3",
+      error: err?.message || "QR expired, please scan again",
+    };
+  }
+}
+
 export async function verifyKioskScan(
-  kioskId: KioskId,
+  targetId: string,
   code: string,
   standId?: string
 ): Promise<VerifyScanResult> {
   try {
     const fn = httpsCallable<
-      { kioskId: KioskId; code: string; standId?: string },
+      { kioskId?: string; code: string; standId?: string },
       VerifyScanResult
     >(functions, "verifyScan");
-    const result = await fn({ kioskId, code, ...(standId ? { standId } : {}) });
+    const payload = targetId.startsWith("KIOSK-")
+      ? { kioskId: targetId, code, ...(standId ? { standId } : {}) }
+      : { standId: targetId, code };
+    const result = await fn(payload);
     return result.data;
   } catch (err: any) {
     return {
       success: false,
-      kioskId,
-      row: kioskId.replace("KIOSK-", "") as "AB1" | "AB2" | "AB3",
+      kioskId: targetId,
+      row: (targetId.startsWith("KIOSK-") ? targetId.replace("KIOSK-", "") : targetId.slice(0, 3)) as
+        | "AB1"
+        | "AB2"
+        | "AB3",
       error: err?.message || "QR expired, please scan again",
     };
   }
 }
 
 export async function rotateKioskSecretAdmin(
-  kioskId: KioskId
-): Promise<{ success: boolean; kioskId: KioskId; rotatedAt?: number; message?: string; error?: string }> {
+  targetId: string
+): Promise<{ success: boolean; kioskId: string; rotatedAt?: number; message?: string; error?: string }> {
   try {
     const fn = httpsCallable<
-      { kioskId: KioskId },
-      { success: boolean; kioskId: KioskId; rotatedAt: number; message: string }
+      { kioskId?: string; standId?: string },
+      { success: boolean; kioskId: string; rotatedAt: number; message: string }
     >(functions, "rotateKioskSecret");
-    const result = await fn({ kioskId });
+    const payload = targetId.startsWith("KIOSK-") ? { kioskId: targetId } : { standId: targetId };
+    const result = await fn(payload);
     return result.data;
   } catch (err: any) {
     return {
       success: false,
-      kioskId,
-      error: err?.message || "Failed to rotate kiosk secret.",
+      kioskId: targetId,
+      error: err?.message || "Failed to rotate stand QR secret.",
     };
   }
 }
 
 export async function setKioskOnlineStatusAdmin(
-  kioskId: KioskId,
+  targetId: string,
   status: "online" | "offline"
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const fn = httpsCallable<{ kioskId: KioskId; status: "online" | "offline" }, { success: boolean }>(
-      functions,
-      "updateKioskStatus"
-    );
-    const result = await fn({ kioskId, status });
+    const fn = httpsCallable<
+      { kioskId?: string; standId?: string; status: "online" | "offline" },
+      { success: boolean }
+    >(functions, "updateKioskStatus");
+    const payload = targetId.startsWith("KIOSK-")
+      ? { kioskId: targetId, status }
+      : { standId: targetId, status };
+    const result = await fn(payload);
     return result.data;
   } catch (err: any) {
-    return { success: false, error: err?.message || "Failed to update kiosk status." };
+    return { success: false, error: err?.message || "Failed to update stand QR status." };
   }
 }
 
@@ -105,9 +175,10 @@ export function subscribeToKiosks(onUpdate: (kiosks: KioskMetadataDoc[]) => void
       snap.forEach((d) => {
         const data = d.data() as Partial<KioskMetadataDoc>;
         items.push({
-          kioskId: (data.kioskId || d.id) as KioskId,
-          name: data.name || `${d.id} Row Kiosk`,
-          row: (data.row || d.id.replace("KIOSK-", "")) as "AB1" | "AB2" | "AB3",
+          kioskId: data.kioskId || d.id,
+          standId: data.standId ?? null,
+          name: data.name || `Stand ${d.id}`,
+          row: (data.row || d.id.replace("KIOSK-", "").slice(0, 3)) as "AB1" | "AB2" | "AB3",
           status: data.status === "offline" ? "offline" : "online",
           lastRefreshedAt: typeof data.lastRefreshedAt === "number" ? data.lastRefreshedAt : Date.now(),
           rotatedAt: typeof data.rotatedAt === "number" ? data.rotatedAt : undefined,

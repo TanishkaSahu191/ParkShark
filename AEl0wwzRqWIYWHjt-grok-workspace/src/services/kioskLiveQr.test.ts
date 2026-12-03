@@ -9,9 +9,14 @@ import {
   getConfiguredFallbackSecret,
   getSecondsRemainingInWindow,
   getTimeWindowIndex,
+  isValidStandId,
+  isValidQrTargetId,
+  extractBuildingRow,
+  listAllStandIds,
   verifyLiveQrCode,
   type KioskId,
 } from "../../functions/src/liveQr.ts";
+import { parseAndVerifyQRPayload, createStandQRPayload } from "../utils/qr.ts";
 
 const COLLEGE_DOMAIN = "vitbhopal.ac.in";
 
@@ -223,5 +228,39 @@ describe("Live QR Kiosk TOTP Security, Rules & Verification", () => {
     assert.match(rulesText, /match \/kiosk_secrets\/\{kioskId\}[\s\S]*allow read, write: if false;/);
     assert.match(rulesText, /match \/kiosk_used_codes\/\{codeId\}[\s\S]*allow read, write: if false;/);
     assert.match(rulesText, /match \/kiosk_scan_logs\/\{logId\}[\s\S]*allow read: if isAdmin\(\);/);
+  });
+
+  test("per-stand independent 30s HMAC live codes & printable stand QRs verify directly without row kiosk", () => {
+    const allIds = listAllStandIds();
+    assert.equal(allIds.length, 150);
+    assert.equal(isValidStandId("AB1-01"), true);
+    assert.equal(isValidStandId("AB3-50"), true);
+    assert.equal(isValidStandId("AB4-01"), false);
+    assert.equal(isValidQrTargetId("AB2-24"), true);
+    assert.equal(extractBuildingRow("AB2-24"), "AB2");
+
+    const now = 1_750_000_240_000;
+    const win = getTimeWindowIndex(now);
+    const secretA = getConfiguredFallbackSecret("AB1-01", {});
+    const secretB = getConfiguredFallbackSecret("AB1-02", {});
+    assert.notEqual(secretA, secretB);
+
+    const codeA = generateLiveQrCode(secretA, win);
+    const codeB = generateLiveQrCode(secretB, win);
+    assert.notEqual(codeA, codeB);
+    assert.equal(verifyLiveQrCode(secretA, codeA, now).valid, true);
+    assert.equal(verifyLiveQrCode(secretB, codeA, now).valid, false);
+
+    // Live stand QR payload parses standId + liveCode independently
+    const liveParsed = parseAndVerifyQRPayload(`PARKSHARK_STAND:AB1-01:${codeA}`);
+    assert.equal(liveParsed.valid, true);
+    assert.equal(liveParsed.standId, "AB1-01");
+    assert.equal(liveParsed.liveCode, codeA);
+
+    // Printable independent stand badge QR parses and provides valid stand token
+    const printableParsed = parseAndVerifyQRPayload(createStandQRPayload("AB2-35"));
+    assert.equal(printableParsed.valid, true);
+    assert.equal(printableParsed.standId, "AB2-35");
+    assert.match(printableParsed.token || "", /^ps_ab2-35_/);
   });
 });

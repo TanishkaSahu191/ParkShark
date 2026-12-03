@@ -84,8 +84,22 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({
 }) => {
   const matrix = useMemo(() => generateQrMatrix(value), [value]);
 
-  const N = matrix.length;
-  const cellSize = size / N;
+  const pathData = useMemo(() => {
+    const N = matrix.length;
+    const cellSize = size / N;
+    const cmds: string[] = [];
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        if (matrix[r][c]) {
+          const x = (c * cellSize).toFixed(2);
+          const y = (r * cellSize).toFixed(2);
+          const w = (cellSize + 0.05).toFixed(2);
+          cmds.push(`M${x} ${y}h${w}v${w}h-${w}z`);
+        }
+      }
+    }
+    return cmds.join("");
+  }, [matrix, size]);
 
   return (
     <svg
@@ -97,20 +111,7 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({
       shapeRendering="crispEdges"
     >
       <rect width={size} height={size} fill={bgColor} />
-      {matrix.map((row, r) =>
-        row.map((active, c) =>
-          active ? (
-            <rect
-              key={`${r}-${c}`}
-              x={c * cellSize}
-              y={r * cellSize}
-              width={cellSize + 0.05}
-              height={cellSize + 0.05}
-              fill={fgColor}
-            />
-          ) : null
-        )
-      )}
+      <path d={pathData} fill={fgColor} />
     </svg>
   );
 };

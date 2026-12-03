@@ -4,6 +4,7 @@ export const LIVE_QR_WINDOW_SECONDS = 30;
 export const LIVE_QR_CODE_HEX_LENGTH = 16;
 export const SCAN_SESSION_TTL_MS = 2 * 60 * 1000; // 2 minutes to enter 4-digit PIN
 export const VALID_KIOSK_IDS = ["KIOSK-AB1", "KIOSK-AB2", "KIOSK-AB3"] as const;
+export const VALID_STAND_ID_REGEX = /^(AB1|AB2|AB3)-(0[1-9]|[1-4][0-9]|50)$/;
 
 export type KioskId = (typeof VALID_KIOSK_IDS)[number];
 
@@ -39,6 +40,31 @@ export const DEFAULT_KIOSK_METADATA: Record<KioskId, Omit<KioskMetadata, "lastRe
 
 export function isValidKioskId(value: unknown): value is KioskId {
   return typeof value === "string" && (VALID_KIOSK_IDS as readonly string[]).includes(value);
+}
+
+export function isValidStandId(value: unknown): value is string {
+  return typeof value === "string" && VALID_STAND_ID_REGEX.test(value);
+}
+
+export function isValidQrTargetId(value: unknown): value is string {
+  return isValidStandId(value) || isValidKioskId(value);
+}
+
+export function extractBuildingRow(targetId: string): "AB1" | "AB2" | "AB3" {
+  if (targetId.startsWith("KIOSK-")) {
+    return targetId.replace("KIOSK-", "") as "AB1" | "AB2" | "AB3";
+  }
+  return targetId.slice(0, 3) as "AB1" | "AB2" | "AB3";
+}
+
+export function listAllStandIds(): string[] {
+  const ids: string[] = [];
+  for (const prefix of ["AB1", "AB2", "AB3"] as const) {
+    for (let slot = 1; slot <= 50; slot++) {
+      ids.push(`${prefix}-${String(slot).padStart(2, "0")}`);
+    }
+  }
+  return ids;
 }
 
 /**
@@ -113,27 +139,28 @@ export function verifyLiveQrCode(
  * when not yet explicitly rotated in Firestore `kiosk_secrets/{kioskId}`.
  */
 export function getConfiguredFallbackSecret(
-  kioskId: KioskId,
+  targetId: string,
   env: Record<string, string | undefined> = process.env
 ): string {
   if (env.KIOSK_SECRETS_JSON) {
     try {
       const parsed = JSON.parse(env.KIOSK_SECRETS_JSON) as Record<string, string>;
-      if (typeof parsed?.[kioskId] === "string" && parsed[kioskId].length >= 16) {
-        return parsed[kioskId];
+      if (typeof parsed?.[targetId] === "string" && parsed[targetId].length >= 16) {
+        return parsed[targetId];
       }
     } catch {
       // ignore malformed JSON override
     }
   }
 
-  const perKioskKey = `KIOSK_SECRET_${kioskId.replace(/-/g, "_")}`;
-  if (env[perKioskKey] && env[perKioskKey]!.length >= 16) {
-    return env[perKioskKey]!;
+  const perTargetKey = `KIOSK_SECRET_${targetId.replace(/-/g, "_")}`;
+  if (env[perTargetKey] && env[perTargetKey]!.length >= 16) {
+    return env[perTargetKey]!;
   }
 
   const master = env.KIOSK_MASTER_SECRET || "PARKSHARK_SERVER_MASTER_KIOSK_KEY_2026_VITB";
-  return crypto.createHmac("sha256", master).update(`kiosk:${kioskId}`).digest("hex");
+  const scopePrefix = isValidStandId(targetId) ? "stand" : "kiosk";
+  return crypto.createHmac("sha256", master).update(`${scopePrefix}:${targetId}`).digest("hex");
 }
 
 /**

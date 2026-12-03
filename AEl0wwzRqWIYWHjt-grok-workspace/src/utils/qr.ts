@@ -51,10 +51,26 @@ export function parseAndVerifyQRPayload(rawText: string): {
   valid: boolean;
   standId?: string;
   token?: string;
+  liveCode?: string;
   error?: string;
 } {
   const text = rawText.trim();
   if (!text) return { valid: false, error: "Empty QR code" };
+
+  // 0. Live stand 30s rotating QR format (PARKSHARK_STAND:AB1-01:<16-hex>)
+  if (text.startsWith("PARKSHARK_STAND:")) {
+    const parts = text.split(":");
+    const id = parts[1]?.trim().toUpperCase();
+    const liveCode = parts[2]?.trim().toLowerCase();
+    if (id && /^AB[1-3]-(0[1-9]|[1-4][0-9]|50)$/.test(id)) {
+      return {
+        valid: true,
+        standId: id,
+        token: generateStandToken(id),
+        ...(liveCode && /^[0-9a-f]{16}$/.test(liveCode) ? { liveCode } : {}),
+      };
+    }
+  }
 
   // 1. Try parsing JSON format
   try {
