@@ -304,23 +304,16 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              {/* Requirement 5: "View Route" goes to the navigation screen */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onNavigate(`/navigate/${nearest.stand.id}`)}
-                leftIcon={<Navigation className="size-3.5 text-sky-600 dark:text-sky-400" />}
-              >
-                View Route
-              </Button>
+            <div className="pt-1">
+              {/* "View Route" goes to the navigation screen */}
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => onNavigate(`/lock/${nearest.stand.id}`)}
-                leftIcon={<QrCode className="size-3.5" />}
+                fullWidth
+                onClick={() => onNavigate(`/navigate/${nearest.stand.id}`)}
+                leftIcon={<Navigation className="size-3.5" />}
               >
-                Lock Here
+                View Route
               </Button>
             </div>
           </Card>
