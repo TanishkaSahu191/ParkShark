@@ -159,9 +159,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                   {user?.isAdmin || user?.role === "admin" ? "Campus Admin" : "Student"}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2">
                 <span>
-                  Roll No: <span className="font-semibold text-slate-800 dark:text-slate-200">{user?.rollNumber || "Not set"}</span>
+                  Roll No: <span className="font-semibold text-slate-900 dark:text-slate-200">{user?.rollNumber || "Not set"}</span>
                 </span>
                 <span>&bull;</span>
                 <span>{user?.email || "Not signed in"}</span>
@@ -219,12 +219,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
             {/* Live Time Remaining Digital Display */}
             <div className="flex items-center gap-4 bg-slate-100 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
               <div className="text-center">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 block mb-0.5">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400 block mb-0.5">
                   Time Remaining
                 </span>
                 <div
                   className={`text-3xl font-extrabold font-mono tracking-tight ${
-                    isLowTime ? "text-red-500 dark:text-red-400 animate-pulse" : "text-emerald-600 dark:text-emerald-400"
+                    isLowTime ? "text-red-600 dark:text-red-400 animate-pulse" : "text-emerald-700 dark:text-emerald-400"
                   }`}
                 >
                   {formattedTime}
@@ -245,13 +245,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           </div>
         </Card>
       ) : (
-        <Card className="p-6 border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 text-center space-y-3">
-          <div className="size-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center mx-auto">
+        <Card className="p-6 border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/70 text-center space-y-3">
+          <div className="size-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center mx-auto">
             <Clock className="size-6" />
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">No Active Session</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-sm mx-auto">
               You do not have a bicycle locked right now. Head over to the 3D campus map to locate an open slot.
             </p>
           </div>
@@ -268,53 +268,53 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
 
       {/* Campus Impact Metrics */}
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
-        <Card className="p-4 text-center bg-white/85 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 shadow-sm">
-          <div className="size-9 rounded-xl bg-blue-500/10 text-sky-500 dark:text-sky-400 flex items-center justify-center mx-auto mb-2">
+        <Card className="p-4 text-center bg-white/95 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="size-9 rounded-xl bg-blue-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center mx-auto mb-2">
             <Bike className="size-5" />
           </div>
           <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">
             {totalCompletedRides + (activeSession ? 1 : 0)}
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold mt-0.5">
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 uppercase font-semibold mt-0.5">
             Total Rides
           </div>
         </Card>
 
-        <Card className="p-4 text-center bg-white/85 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 shadow-sm">
+        <Card className="p-4 text-center bg-white/95 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="size-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-2">
             <Leaf className="size-5" />
           </div>
-          <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
+          <div className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 font-mono">
             {carbonSavedKg} <span className="text-sm font-normal">kg</span>
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold mt-0.5">
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 uppercase font-semibold mt-0.5">
             CO₂ Saved
           </div>
         </Card>
 
-        <Card className="p-4 text-center bg-white/85 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 shadow-sm">
+        <Card className="p-4 text-center bg-white/95 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="size-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-2">
             <Clock className="size-5" />
           </div>
           <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">
             {totalHoursParked} <span className="text-sm font-normal">hrs</span>
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-semibold mt-0.5">
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 uppercase font-semibold mt-0.5">
             Parked Time
           </div>
         </Card>
       </div>
 
       {/* 3. Recent Activity (locked, unlocked, completed, expired) with Timestamps and Pagination */}
-      <Card className="p-6 bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
+      <Card className="p-6 bg-white/95 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
               <History className="size-5" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">Recent Activity Feed</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Log of all lock, unlock, completion, and expiry events
               </p>
             </div>
@@ -436,7 +436,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                   Campus Support
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Report damaged bicycle stands, jammed smart locks, missing QR placards, or timing disputes
               </p>
             </div>
@@ -464,7 +464,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                 <span className="text-slate-700 dark:text-slate-300">
                   Currently parked at <span className="font-bold text-slate-900 dark:text-white font-mono">Stand {activeSession.standId}</span> ({activeSession.building} Section)
                 </span>
-                <span className="text-slate-400 dark:text-slate-500 block text-[11px]">
+                <span className="text-slate-600 dark:text-slate-400 block text-[11px]">
                   Lock jammed or issue with the rack?
                 </span>
               </div>
@@ -482,12 +482,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
         {/* Student's complaints overview */}
         {studentComplaints.length === 0 ? (
           <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-950/40 text-center space-y-2">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               You haven't filed any complaints yet. All bicycle stands are regularly maintained by VIT Facilities.
             </p>
             <button
               onClick={() => onNavigate("/complaints")}
-              className="text-xs text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 font-medium inline-flex items-center gap-1"
+              className="text-xs text-sky-700 dark:text-sky-400 hover:text-sky-800 dark:hover:text-sky-300 font-medium inline-flex items-center gap-1"
             >
               <span>Need help or want to report an issue? Open the Complaint Portal</span>
               <ChevronRight className="size-3.5" />
@@ -495,13 +495,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           </div>
         ) : (
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold text-slate-800 dark:text-slate-300">
                 Your Registered Complaints ({studentComplaints.length})
               </span>
               <button
                 onClick={() => onNavigate("/complaints")}
-                className="text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 inline-flex items-center gap-1 font-medium"
+                className="text-sky-700 dark:text-sky-400 hover:text-sky-800 dark:hover:text-sky-300 inline-flex items-center gap-1 font-medium"
               >
                 <span>View Full Details & Status</span>
                 <ExternalLink className="size-3" />
@@ -510,10 +510,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
 
             <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-950/50">
               {studentComplaints.slice(0, 3).map((comp) => {
-                let badgeClass = "bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30";
-                if (comp.status === "investigating") badgeClass = "bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/30";
-                else if (comp.status === "resolved") badgeClass = "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30";
-                else if (comp.status === "rejected") badgeClass = "bg-slate-200 dark:bg-slate-700/50 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-600";
+                let badgeClass = "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30";
+                if (comp.status === "investigating") badgeClass = "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30";
+                else if (comp.status === "resolved") badgeClass = "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30";
+                else if (comp.status === "rejected") badgeClass = "bg-slate-200 dark:bg-slate-700/50 text-slate-700 dark:text-slate-400 border-slate-300 dark:border-slate-600";
 
                 return (
                   <div
@@ -523,9 +523,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                   >
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-sky-600 dark:text-sky-400">{comp.id}</span>
+                        <span className="font-mono font-bold text-sky-700 dark:text-sky-400">{comp.id}</span>
                         {comp.standId && (
-                          <span className="font-mono text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded text-[11px]">
+                          <span className="font-mono text-slate-800 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded text-[11px]">
                             {comp.standId}
                           </span>
                         )}
@@ -533,7 +533,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                           {comp.title}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                         {comp.description}
                       </p>
                     </div>
@@ -542,7 +542,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
                       <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border capitalize ${badgeClass}`}>
                         {comp.status}
                       </span>
-                      <ChevronRight className="size-4 text-slate-400 dark:text-slate-500" />
+                      <ChevronRight className="size-4 text-slate-500 dark:text-slate-500" />
                     </div>
                   </div>
                 );

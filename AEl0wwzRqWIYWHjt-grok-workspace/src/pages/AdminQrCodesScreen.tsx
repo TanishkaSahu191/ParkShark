@@ -60,17 +60,17 @@ export const AdminQrCodesScreen: React.FC<AdminQrCodesScreenProps> = ({ onNaviga
   // Access Guard: only enabled for administrators with Firebase custom claim admin === true
   if (!user?.isAdmin && user?.role !== "admin") {
     return (
-      <div className="relative min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4 pb-24 animate-fade-in text-slate-100">
-        <Card className="max-w-md w-full p-8 text-center bg-slate-900 border-rose-500/30 shadow-2xl space-y-4">
-          <div className="size-16 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center mx-auto">
+      <div className="relative min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4 pb-24 animate-fade-in text-slate-900 dark:text-slate-100">
+        <Card className="max-w-md w-full p-8 text-center bg-white dark:bg-slate-900 border-rose-300 dark:border-rose-500/30 shadow-2xl space-y-4">
+          <div className="size-16 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
             <AlertTriangle className="size-8" />
           </div>
           <div>
-            <h2 className="text-2xl font-bold font-display text-white">
+            <h2 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
               Admin Access Restricted
             </h2>
-            <p className="text-sm text-slate-400 mt-2">
-              The Live QR Kiosk Console is restricted to campus administrators with verified Firebase <code className="text-sky-300">admin</code> privileges.
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
+              The Live QR Kiosk Console is restricted to campus administrators with verified Firebase <code className="text-sky-700 dark:text-sky-300 font-semibold">admin</code> privileges.
             </p>
           </div>
           <div className="pt-2 space-y-2">
@@ -201,7 +201,7 @@ export const AdminQrCodesScreen: React.FC<AdminQrCodesScreenProps> = ({ onNaviga
                   3 Row Kiosks
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-700 dark:text-slate-400 mt-0.5">
                 Server-managed TOTP kiosks (30s HMAC rotation). Individual racks carry name stickers only.
               </p>
             </div>
@@ -273,7 +273,7 @@ export const AdminQrCodesScreen: React.FC<AdminQrCodesScreenProps> = ({ onNaviga
                       <span className="text-[11px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700/50">
                         Row {def.row}
                       </span>
-                      <span className="text-[11px] font-mono text-slate-400">{kioskId}</span>
+                      <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400">{kioskId}</span>
                     </div>
                     <h2 className="text-lg font-bold font-display text-slate-900 dark:text-white mt-1.5">
                       {name}
@@ -350,17 +350,17 @@ export const AdminQrCodesScreen: React.FC<AdminQrCodesScreenProps> = ({ onNaviga
                 </div>
 
                 {/* Timestamps & Metadata */}
-                <div className="text-xs text-slate-500 dark:text-slate-400 space-y-1">
+                <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1">
                       <Clock className="size-3.5" />
                       <span>Last QR refreshed</span>
                     </span>
-                    <span className="font-mono text-slate-700 dark:text-slate-200 font-semibold">
+                    <span className="font-mono text-slate-900 dark:text-slate-200 font-semibold">
                       {new Date(refreshedAt).toLocaleTimeString()}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">
                     Hardware note: Simulated screen; maps 1:1 to ESP32 + OLED/e-paper unit.
                   </div>
                 </div>

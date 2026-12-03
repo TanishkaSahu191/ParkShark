@@ -139,7 +139,7 @@ export const SessionScreen: React.FC<SessionScreenProps> = ({ onNavigate }) => {
           </div>
           <button
             onClick={() => setIsReportOpen(true)}
-            className="text-xs font-semibold text-slate-400 hover:text-amber-500 flex items-center gap-1 transition-colors"
+            className="text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1 transition-colors"
           >
             <AlertTriangle className="size-3.5" />
             <span>Report</span>
@@ -191,7 +191,7 @@ export const SessionScreen: React.FC<SessionScreenProps> = ({ onNavigate }) => {
 
           {/* Center Digital Clock */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400 mb-1">
               Time Remaining
             </span>
             <div
@@ -237,7 +237,7 @@ export const SessionScreen: React.FC<SessionScreenProps> = ({ onNavigate }) => {
               </div>
             </div>
             <div className="text-right">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Total Duration</span>
+              <span className="text-xs text-slate-600 dark:text-slate-400">Total Duration</span>
               <div className="text-sm font-bold text-slate-900 dark:text-slate-200">
                 {activeSession.durationHours} hr{activeSession.durationHours > 1 ? "s" : ""}
               </div>

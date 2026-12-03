@@ -122,17 +122,17 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
   // Access guard: requires Firebase custom claim admin === true
   if (!user?.isAdmin && user?.role !== "admin") {
     return (
-      <div className="relative min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4 pb-24 animate-fade-in text-slate-100">
-        <Card className="max-w-md w-full p-8 text-center bg-slate-900 border-rose-500/30 shadow-2xl space-y-4">
-          <div className="size-16 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center mx-auto">
+      <div className="relative min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4 pb-24 animate-fade-in text-slate-900 dark:text-slate-100">
+        <Card className="max-w-md w-full p-8 text-center bg-white dark:bg-slate-900 border-rose-300 dark:border-rose-500/30 shadow-2xl space-y-4">
+          <div className="size-16 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
             <AlertTriangle className="size-8" />
           </div>
           <div>
-            <h2 className="text-2xl font-bold font-display text-white">
+            <h2 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
               Admin Access Restricted
             </h2>
-            <p className="text-sm text-slate-400 mt-2">
-              This portal is restricted to college security and parking administrators with the verified Firebase <code className="text-sky-300">admin: true</code> custom claim.
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
+              This portal is restricted to college security and parking administrators with the verified Firebase <code className="text-sky-700 dark:text-sky-300 font-semibold">admin: true</code> custom claim.
             </p>
           </div>
           <div className="pt-2 space-y-2">
@@ -254,7 +254,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
                 Administrator
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-700 dark:text-slate-400 mt-0.5">
               Manage 150 campus bicycle stands, active sessions, student whitelists, and usage analytics
             </p>
           </div>
@@ -354,42 +354,42 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
         <div className="space-y-6">
           {/* Phase 7 Requirement 2: Basic Usage Stats Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-            <Card className="p-4 bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+            <Card className="p-4 bg-white/95 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100">
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 mb-2">
                 <span className="text-xs uppercase font-semibold">Sessions / Day</span>
-                <TrendingUp className="size-4 text-emerald-500 dark:text-emerald-400" />
+                <TrendingUp className="size-4 text-emerald-600 dark:text-emerald-400" />
               </div>
               <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">142</div>
-              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">+12% vs last week</p>
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1 font-medium">+12% vs last week</p>
             </Card>
 
-            <Card className="p-4 bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+            <Card className="p-4 bg-white/95 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100">
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 mb-2">
                 <span className="text-xs uppercase font-semibold">Average Duration</span>
-                <Clock className="size-4 text-sky-500 dark:text-sky-400" />
+                <Clock className="size-4 text-sky-600 dark:text-sky-400" />
               </div>
               <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">1.75 hrs</div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">105 mins average session</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">105 mins average session</p>
             </Card>
 
-            <Card className="p-4 bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+            <Card className="p-4 bg-white/95 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100">
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 mb-2">
                 <span className="text-xs uppercase font-semibold">Peak Hours</span>
-                <Flame className="size-4 text-amber-500 dark:text-amber-400" />
+                <Flame className="size-4 text-amber-600 dark:text-amber-400" />
               </div>
-              <div className="text-lg font-bold text-amber-600 dark:text-amber-400 font-mono">08:30 - 10:30</div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Evening peak: 15:00 - 17:00</p>
+              <div className="text-lg font-bold text-amber-700 dark:text-amber-400 font-mono">08:30 - 10:30</div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">Evening peak: 15:00 - 17:00</p>
             </Card>
 
-            <Card className="p-4 bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+            <Card className="p-4 bg-white/95 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100">
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 mb-2">
                 <span className="text-xs uppercase font-semibold">Total Occupancy</span>
-                <Bike className="size-4 text-purple-500 dark:text-purple-400" />
+                <Bike className="size-4 text-purple-600 dark:text-purple-400" />
               </div>
               <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">
                 {stats.occupied} / {stats.total}
               </div>
-              <p className="text-[11px] text-purple-600 dark:text-purple-400 mt-1">
+              <p className="text-[11px] text-purple-700 dark:text-purple-400 mt-1 font-medium">
                 {Math.round((stats.occupied / stats.total) * 100)}% utilization
               </p>
             </Card>
@@ -398,21 +398,21 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
           {/* Phase 7 Requirement 2: Occupancy per building as a table & bar chart */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Building Occupancy Table */}
-            <Card className="p-5 bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-xl space-y-4 text-slate-900 dark:text-slate-100">
+            <Card className="p-5 bg-white/95 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-xl space-y-4 text-slate-900 dark:text-slate-100">
               <div className="flex items-center gap-2">
-                <Building2 className="size-5 text-sky-500 dark:text-sky-400" />
+                <Building2 className="size-5 text-sky-600 dark:text-sky-400" />
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">Occupancy by Building</h3>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400">
                       <th className="py-2.5 font-bold uppercase tracking-wider">Building</th>
                       <th className="py-2.5 font-bold uppercase tracking-wider text-center">Total</th>
-                      <th className="py-2.5 font-bold uppercase tracking-wider text-center text-red-500 dark:text-red-400">Occupied</th>
-                      <th className="py-2.5 font-bold uppercase tracking-wider text-center text-emerald-600 dark:text-emerald-400">Available</th>
-                      <th className="py-2.5 font-bold uppercase tracking-wider text-center text-slate-500 dark:text-slate-400">Maintenance</th>
+                      <th className="py-2.5 font-bold uppercase tracking-wider text-center text-red-600 dark:text-red-400">Occupied</th>
+                      <th className="py-2.5 font-bold uppercase tracking-wider text-center text-emerald-700 dark:text-emerald-400">Available</th>
+                      <th className="py-2.5 font-bold uppercase tracking-wider text-center text-slate-600 dark:text-slate-400">Maintenance</th>
                       <th className="py-2.5 font-bold uppercase tracking-wider text-right">Occupancy %</th>
                     </tr>
                   </thead>
@@ -425,10 +425,10 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
                             <span className="size-2 rounded-full bg-sky-500 dark:bg-sky-400" />
                             <span>{building} Section</span>
                           </td>
-                          <td className="py-3 text-center font-mono text-slate-700 dark:text-slate-300">{b.total}</td>
-                          <td className="py-3 text-center font-mono font-bold text-red-500 dark:text-red-400">{b.occupied}</td>
-                          <td className="py-3 text-center font-mono font-bold text-emerald-600 dark:text-emerald-400">{b.available}</td>
-                          <td className="py-3 text-center font-mono text-slate-500 dark:text-slate-400">{b.maintenance}</td>
+                          <td className="py-3 text-center font-mono text-slate-800 dark:text-slate-300">{b.total}</td>
+                          <td className="py-3 text-center font-mono font-bold text-red-600 dark:text-red-400">{b.occupied}</td>
+                          <td className="py-3 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400">{b.available}</td>
+                          <td className="py-3 text-center font-mono text-slate-600 dark:text-slate-400">{b.maintenance}</td>
                           <td className="py-3 text-right">
                             <span className="font-mono font-extrabold text-sm px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sky-700 dark:text-sky-300">
                               {b.rate}%
@@ -440,9 +440,9 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
                     <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-bold bg-slate-50 dark:bg-slate-950/40">
                       <td className="py-3 text-slate-900 dark:text-white">Total Campus</td>
                       <td className="py-3 text-center font-mono">{stats.total}</td>
-                      <td className="py-3 text-center font-mono text-red-500 dark:text-red-400">{stats.occupied}</td>
-                      <td className="py-3 text-center font-mono text-emerald-600 dark:text-emerald-400">{stats.available}</td>
-                      <td className="py-3 text-center font-mono text-slate-500 dark:text-slate-400">{stats.maintenance}</td>
+                      <td className="py-3 text-center font-mono text-red-600 dark:text-red-400">{stats.occupied}</td>
+                      <td className="py-3 text-center font-mono text-emerald-700 dark:text-emerald-400">{stats.available}</td>
+                      <td className="py-3 text-center font-mono text-slate-600 dark:text-slate-400">{stats.maintenance}</td>
                       <td className="py-3 text-right font-mono text-sky-700 dark:text-sky-300">
                         {Math.round((stats.occupied / stats.total) * 100)}%
                       </td>
@@ -453,13 +453,13 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
             </Card>
 
             {/* Building Occupancy Bar Chart (SVG) */}
-            <Card className="p-5 bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-xl space-y-4 text-slate-900 dark:text-slate-100">
+            <Card className="p-5 bg-white/95 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 shadow-xl space-y-4 text-slate-900 dark:text-slate-100">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <BarChart3 className="size-5 text-purple-500 dark:text-purple-400" />
+                  <BarChart3 className="size-5 text-purple-600 dark:text-purple-400" />
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">Occupancy Rate Comparison</h3>
                 </div>
-                <span className="text-xs text-slate-500 dark:text-slate-400">Live Campus Data</span>
+                <span className="text-xs text-slate-600 dark:text-slate-400">Live Campus Data</span>
               </div>
 
               {/* Clean Interactive SVG Bar Chart */}
@@ -470,8 +470,8 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
                     const y = 170 - (pct / 100) * 140;
                     return (
                       <g key={pct}>
-                        <line x1="40" y1={y} x2="340" y2={y} stroke="#334155" strokeDasharray="3 3" />
-                        <text x="32" y={y + 3} fill="#94a3b8" fontSize="9" textAnchor="end" fontFamily="monospace">
+                        <line x1="40" y1={y} x2="340" y2={y} stroke="currentColor" strokeDasharray="3 3" className="text-slate-300 dark:text-slate-700" />
+                        <text x="32" y={y + 3} fill="currentColor" fontSize="9" textAnchor="end" fontFamily="monospace" className="text-slate-600 dark:text-slate-400 font-semibold">
                           {pct}%
                         </text>
                       </g>
@@ -506,11 +506,12 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
                         <text
                           x={barX + 23}
                           y={barY - 6}
-                          fill="#ffffff"
+                          fill="currentColor"
                           fontSize="11"
                           fontWeight="bold"
                           textAnchor="middle"
                           fontFamily="monospace"
+                          className="text-slate-900 dark:text-white"
                         >
                           {rate}%
                         </text>
@@ -518,10 +519,11 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
                         <text
                           x={barX + 23}
                           y="186"
-                          fill="#cbd5e1"
+                          fill="currentColor"
                           fontSize="11"
                           fontWeight="bold"
                           textAnchor="middle"
+                          className="text-slate-800 dark:text-slate-200"
                         >
                           {building}
                         </text>
@@ -529,10 +531,11 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
                         <text
                           x={barX + 23}
                           y="197"
-                          fill="#64748b"
+                          fill="currentColor"
                           fontSize="9"
                           textAnchor="middle"
                           fontFamily="monospace"
+                          className="text-slate-600 dark:text-slate-400"
                         >
                           {b.occupied}/{b.total}
                         </text>
@@ -557,7 +560,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
                 </svg>
               </div>
 
-              <div className="flex items-center justify-center gap-6 pt-2 text-[11px] text-slate-400">
+              <div className="flex items-center justify-center gap-6 pt-2 text-[11px] text-slate-700 dark:text-slate-300 font-medium">
                 <div className="flex items-center gap-1.5">
                   <span className="size-2.5 rounded-sm bg-sky-500" />
                   <span>Low (&lt;40%)</span>

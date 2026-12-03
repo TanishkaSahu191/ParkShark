@@ -141,11 +141,11 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
                 )}
                 <span
                   id="user-greeting"
-                  className="hidden sm:inline font-semibold text-sky-600 dark:text-sky-200 max-w-[140px] truncate"
+                  className="hidden sm:inline font-semibold text-sky-700 dark:text-sky-200 max-w-[140px] truncate"
                 >
                   Hi, {user.name}
                 </span>
-                <ChevronDown className="size-3.5 text-slate-400" />
+                <ChevronDown className="size-3.5 text-slate-600 dark:text-slate-400" />
               </button>
 
               {profileOpen && (
@@ -157,9 +157,9 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
                     <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
                       {user.name}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                       Shown to others as:{" "}
-                      <span className="font-semibold text-sky-600 dark:text-sky-300">
+                      <span className="font-semibold text-sky-700 dark:text-sky-300">
                         {extractFirstName(user.name)}
                       </span>
                     </div>
@@ -169,15 +169,15 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-start gap-2">
                       {sharePresence ? (
-                        <Eye className="size-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <Eye className="size-4 text-emerald-600 dark:text-emerald-500 shrink-0 mt-0.5" />
                       ) : (
-                        <EyeOff className="size-4 text-slate-400 shrink-0 mt-0.5" />
+                        <EyeOff className="size-4 text-slate-600 dark:text-slate-400 shrink-0 mt-0.5" />
                       )}
                       <div>
                         <div className="text-xs font-semibold text-slate-900 dark:text-white">
                           Show me to other students
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400">
                           {sharePresence ? "Visible on 3D campus" : "Hidden (view-only mode)"}
                         </div>
                       </div>
@@ -204,7 +204,7 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
                     </button>
                   </div>
 
-                  <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                  <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
                     Location in the 3D campus is shared live with other online students and is not stored.
                   </p>
                 </div>
@@ -267,8 +267,8 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
             aria-label="Toggle Low Graphics mode for performance"
             className={`p-2 rounded-xl transition-colors flex items-center gap-1 ${
               lowGraphics
-                ? "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"
+                ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60"
+                : "text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"
             }`}
           >
             <Zap className={`size-4.5 ${lowGraphics ? "fill-amber-400 text-amber-500" : ""}`} />

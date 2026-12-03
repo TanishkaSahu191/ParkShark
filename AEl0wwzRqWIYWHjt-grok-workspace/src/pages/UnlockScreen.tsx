@@ -45,8 +45,8 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({ onNavigate }) => {
     return (
       <div className="relative min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4 pb-24">
         <Card className="max-w-sm p-6 text-center">
-          <h2 className="text-lg font-bold mb-2">No Active Session</h2>
-          <p className="text-sm text-slate-400 mb-4">You do not have an active bicycle session to unlock.</p>
+          <h2 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">No Active Session</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">You do not have an active bicycle session to unlock.</p>
           <Button fullWidth onClick={() => onNavigate("/campus")}>Return to Campus</Button>
         </Card>
       </div>
@@ -125,7 +125,7 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({ onNavigate }) => {
         <div className="flex items-center justify-between mb-4">
           <button
             onClick={() => onNavigate("/session")}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200"
           >
             <ArrowLeft className="size-4" />
             <span>Back to Timer</span>
@@ -142,27 +142,27 @@ export const UnlockScreen: React.FC<UnlockScreenProps> = ({ onNavigate }) => {
                 Unlock Complete!
               </h2>
               {/* Exact Phase 6 Requirement 6 Success Message */}
-              <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-2 bg-emerald-50 dark:bg-emerald-950/40 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800">
+              <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400 mt-2 bg-emerald-50 dark:bg-emerald-950/40 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800">
                 {successMessage}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-2">
                 Thank you for parking responsibly with ParkShark.
               </p>
             </div>
-            <div className="text-xs text-sky-500 font-semibold pt-2">
+            <div className="text-xs text-sky-700 dark:text-sky-400 font-semibold pt-2">
               Redirecting to Dashboard…
             </div>
           </div>
         ) : (
           <>
             <div className="text-center mb-6">
-              <div className="size-14 rounded-2xl bg-[#1d4ed8]/10 text-[#1d4ed8] flex items-center justify-center mx-auto mb-3">
+              <div className="size-14 rounded-2xl bg-[#1d4ed8]/10 text-[#1d4ed8] dark:text-sky-400 flex items-center justify-center mx-auto mb-3">
                 <KeyRound className="size-7" />
               </div>
               <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
                 Unlock Stand {activeSession?.standId}
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                 Enter your 4-digit code to release your locked bicycle
               </p>
             </div>

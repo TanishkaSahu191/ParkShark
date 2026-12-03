@@ -204,14 +204,14 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
               </div>
               <div className="truncate">
                 <span className="font-semibold text-slate-900 dark:text-white">Highlighted: {highlightedStand.id}</span>
-                <span className="text-slate-500 dark:text-slate-300 ml-1.5">({highlightedDistance}m away)</span>
+                <span className="text-slate-600 dark:text-slate-300 ml-1.5">({highlightedDistance}m away)</span>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => onNavigate(`/lock/${highlightedStand.id}`)}
-                className="h-8 px-2.5 rounded-lg bg-sky-800/80 hover:bg-sky-700 text-sky-200 border border-sky-600/50 flex items-center gap-1 font-semibold text-xs transition-colors"
+                className="h-8 px-2.5 rounded-lg bg-sky-100 dark:bg-sky-800/80 hover:bg-sky-200 dark:hover:bg-sky-700 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/50 flex items-center gap-1 font-semibold text-xs transition-colors"
                 title="Lock bicycle at this stand"
               >
                 <QrCode className="size-3.5" />
@@ -220,7 +220,7 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => onNavigate(`/complaints?stand=${highlightedStand.id}`)}
-                className="h-8 px-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 border border-rose-500/40 flex items-center gap-1 font-semibold text-xs transition-colors"
+                className="h-8 px-2 rounded-lg bg-rose-100 dark:bg-rose-950/60 hover:bg-rose-200 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-500/40 flex items-center gap-1 font-semibold text-xs transition-colors"
                 title="Report issue with this stand"
               >
                 <AlertTriangle className="size-3" />
@@ -239,7 +239,7 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => selectStand(null)}
-                className="p-1 rounded-md text-slate-400 hover:text-white"
+                className="p-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"
                 title="Clear selection"
               >
                 <X className="size-3.5" />
@@ -331,8 +331,8 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
                     </h3>
                     <StatusPill status={nearest.stand.status} size="sm" />
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
-                    <MapPin className="size-3 text-sky-500 dark:text-sky-400" />
+                  <p className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+                    <MapPin className="size-3 text-sky-600 dark:text-sky-400" />
                     <span>{nearest.stand.building} Section &bull; {nearest.distance}m away</span>
                   </p>
                 </div>
@@ -342,7 +342,7 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => selectStand(nearest.stand.id)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-sky-700 dark:hover:text-sky-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
                 title="Highlight in 3D campus"
               >
                 <Eye className="size-4" />
@@ -355,7 +355,7 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
                 variant="outline"
                 size="sm"
                 onClick={() => onNavigate(`/navigate/${nearest.stand.id}`)}
-                leftIcon={<Navigation className="size-3.5 text-sky-400" />}
+                leftIcon={<Navigation className="size-3.5 text-sky-600 dark:text-sky-400" />}
               >
                 View Route
               </Button>
@@ -370,7 +370,7 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
             </div>
           </Card>
         ) : (
-          <Card className="p-3 text-center text-xs text-slate-400 bg-slate-900/80">
+          <Card className="p-3 text-center text-xs text-slate-700 dark:text-slate-300 bg-white/95 dark:bg-slate-900/85">
             <span>Finding nearest available stand on campus…</span>
           </Card>
         )}
@@ -388,13 +388,13 @@ export const CampusScreen: React.FC<CampusScreenProps> = ({ onNavigate }) => {
                 </div>
                 <div>
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white font-display">Campus Bicycle Stands</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">150 numbered slots across AB1, AB2 and AB3</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">150 numbered slots across AB1, AB2 and AB3</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAllStands(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="size-5" />
               </button>

@@ -144,9 +144,9 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({ standId, onN
   if (!stand) {
     return (
       <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
-        <Card className="max-w-sm p-6 text-center bg-slate-900 border-slate-700">
-          <h2 className="text-lg font-bold mb-2 text-white">Stand Not Found</h2>
-          <p className="text-sm text-slate-400 mb-4">No stand matching ID "{standId}" exists.</p>
+        <Card className="max-w-sm p-6 text-center bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700">
+          <h2 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">Stand Not Found</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">No stand matching ID "{standId}" exists.</p>
           <Button fullWidth onClick={() => onNavigate("/campus")}>
             Return to Campus
           </Button>
@@ -190,27 +190,27 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({ standId, onN
               <h2 className="text-2xl font-black font-display text-slate-900 dark:text-white tracking-tight">
                 Stand {stand.id}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
                 <MapPin className="size-3.5 text-rose-500 shrink-0" />
                 <span>{stand.building} Section &bull; Slot #{stand.slot}</span>
               </p>
               {/* World unit scale documentation badge */}
-              <div className="flex items-center gap-1 mt-2 text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-                <Info className="size-3 text-sky-500/80" />
+              <div className="flex items-center gap-1 mt-2 text-[10px] text-slate-600 dark:text-slate-400 font-mono">
+                <Info className="size-3 text-sky-600 dark:text-sky-500/80" />
                 <span>Scale: 1 unit = 1.0m &bull; Pace: 1.3 m/s</span>
               </div>
             </div>
 
             {/* Requirement 2: Live distance and walking time */}
             <div className="text-right bg-slate-100 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700/60 min-w-28">
-              <div className="text-2xl font-extrabold text-sky-600 dark:text-sky-400 font-mono tracking-tight">
+              <div className="text-2xl font-extrabold text-sky-700 dark:text-sky-400 font-mono tracking-tight">
                 {distance.toFixed(1)}m
               </div>
-              <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center justify-end gap-1 mt-0.5">
+              <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center justify-end gap-1 mt-0.5">
                 <Clock className="size-3" />
                 <span>{formatWalkingTime(walkingTimeSeconds)}</span>
               </div>
-              <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold block mt-0.5">
+              <span className="text-[9px] uppercase tracking-wider text-slate-600 dark:text-slate-400 font-bold block mt-0.5">
                 {hasArrived ? "Arrived" : "Remaining"}
               </span>
             </div>

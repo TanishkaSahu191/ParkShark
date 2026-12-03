@@ -391,13 +391,13 @@ export function Hud() {
           title={cameraMode === "overview" ? "Switch to Follow Camera" : "Switch to Aerial Campus Overview"}
           className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold shadow-lg transition-all ${cameraMode === "overview"
               ? "bg-sky-600 text-white border-sky-400 ring-2 ring-sky-500/40"
-              : "bg-slate-900/90 text-slate-200 border-slate-700 hover:text-white hover:bg-slate-800"
+              : "bg-white/95 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
             }`}
         >
           {cameraMode === "overview" ? (
             <Eye className="size-3.5 text-white" />
           ) : (
-            <Video className="size-3.5 text-sky-400" />
+            <Video className="size-3.5 text-sky-600 dark:text-sky-400" />
           )}
           <span>{cameraMode === "overview" ? "Overview Cam" : "Follow Cam"}</span>
         </button>
@@ -409,22 +409,22 @@ export function Hud() {
             onClick={toggleHeatmapMode}
             className={`pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold shadow-lg transition-all ${heatmapMode
                 ? "bg-gradient-to-r from-amber-500 to-rose-600 text-white border-rose-400 ring-2 ring-rose-500/50"
-                : "bg-slate-900/90 text-slate-200 border-slate-700 hover:text-white hover:bg-slate-800"
+                : "bg-white/95 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
           >
-            <Flame className="size-4 text-orange-400" />
+            <Flame className={`size-4 ${heatmapMode ? "text-amber-100" : "text-orange-600 dark:text-orange-400"}`} />
             <span>3D Heatmap: {heatmapMode ? "ON" : "OFF"}</span>
           </button>
         )}
 
         {heatmapMode && (
-          <div className="pointer-events-auto rounded-lg border border-slate-700/80 bg-slate-950/90 p-2.5 text-[10px] text-white shadow-xl backdrop-blur-md max-w-[160px]">
-            <div className="font-bold uppercase tracking-wider text-slate-300 mb-1 flex items-center gap-1">
-              <Flame className="size-3 text-orange-400" />
+          <div className="pointer-events-auto rounded-lg border border-slate-300 dark:border-slate-700/80 bg-white/95 dark:bg-slate-950/90 p-2.5 text-[10px] text-slate-900 dark:text-white shadow-xl backdrop-blur-md max-w-[160px]">
+            <div className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
+              <Flame className="size-3 text-orange-600 dark:text-orange-400" />
               <span>Rack Utilization</span>
             </div>
             <div className="h-2 w-full rounded-full bg-gradient-to-r from-[#0284c7] via-[#eab308] to-[#ef4444] mb-1" />
-            <div className="flex justify-between text-slate-400 font-mono">
+            <div className="flex justify-between text-slate-600 dark:text-slate-400 font-mono">
               <span>Low</span>
               <span>Med</span>
               <span>High</span>
@@ -437,12 +437,12 @@ export function Hud() {
         <div className="pointer-events-auto absolute top-28 right-3 left-3 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 p-4 text-slate-900 dark:text-white shadow-2xl backdrop-blur-xl md:right-auto md:w-84 z-30">
           <div className="mb-3 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
             <div className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-amber-400" />
+              <span className="size-2 rounded-full bg-amber-500 dark:bg-amber-400" />
               <p className="font-display text-lg font-bold">Campus Places</p>
             </div>
             <button
               type="button"
-              className="grid size-9 place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-800 dark:hover:text-white"
+              className="grid size-9 place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               onClick={() => setShowPlaces(false)}
               aria-label="Close places"
             >

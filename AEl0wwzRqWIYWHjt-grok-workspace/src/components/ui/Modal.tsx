@@ -55,12 +55,12 @@ export const Modal: React.FC<ModalProps> = ({
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
             {title && <h3 className="text-xl font-bold font-display tracking-tight">{title}</h3>}
-            {description && <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{description}</p>}
+            {description && <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{description}</p>}
           </div>
           <button
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-full text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="size-5" />
           </button>

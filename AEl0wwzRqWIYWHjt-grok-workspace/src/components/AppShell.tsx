@@ -178,7 +178,7 @@ export const AppShellContent: React.FC = () => {
 
       {/* 3. Frosted Glass Backdrop for Modal / Card Screens */}
       {hasOverlayBackdrop && (
-        <div className="absolute inset-0 z-15 bg-slate-900/20 dark:bg-slate-950/50 backdrop-blur-md pointer-events-none transition-all duration-300" />
+        <div className="absolute inset-0 z-15 bg-slate-100/80 dark:bg-slate-950/60 backdrop-blur-md pointer-events-none transition-all duration-300" />
       )}
 
       {/* 4. App Top Header (sticky) */}

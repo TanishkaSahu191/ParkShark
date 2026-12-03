@@ -106,9 +106,9 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({ currentPath, onNavig
           const Icon = tab.icon;
 
           // Distinct styling per action
-          let buttonClasses = "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/50";
-          let iconClasses = "size-5 text-slate-500 dark:text-slate-400";
-          let labelClasses = "text-slate-600 dark:text-slate-400 font-medium";
+          let buttonClasses = "text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/50";
+          let iconClasses = "size-5 text-slate-600 dark:text-slate-400";
+          let labelClasses = "text-slate-700 dark:text-slate-300 font-medium";
 
           if (tab.colorScheme === "nearest") {
             buttonClasses =

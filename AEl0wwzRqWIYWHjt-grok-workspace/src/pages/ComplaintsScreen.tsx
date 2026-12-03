@@ -192,20 +192,20 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
         <div>
           <button
             onClick={() => onNavigate("/dashboard")}
-            className="inline-flex items-center gap-1.5 text-xs text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 mb-2 transition-colors font-medium"
+            className="inline-flex items-center gap-1.5 text-xs text-sky-700 dark:text-sky-400 hover:text-sky-800 dark:hover:text-sky-300 mb-2 transition-colors font-semibold"
           >
             <ArrowLeft className="size-3.5" />
             <span>Back to Dashboard</span>
           </button>
           <div className="flex items-center gap-2.5">
-            <div className="size-10 rounded-xl bg-rose-500/15 text-rose-500 dark:text-rose-400 border border-rose-500/30 flex items-center justify-center">
+            <div className="size-10 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 flex items-center justify-center">
               <AlertTriangle className="size-5" />
             </div>
             <div>
               <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
                 Register a Complaint
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-700 dark:text-slate-400">
                 Report damaged bicycle stands, jammed smart locks, unreadable QR codes, or billing disputes
               </p>
             </div>
@@ -348,8 +348,8 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
                   </optgroup>
                 </select>
 
-                <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50">
-                  <Info className="size-4 text-sky-500 dark:text-sky-400 shrink-0" />
+                <div className="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50">
+                  <Info className="size-4 text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>
                     Select the stand number stamped on the rack placard (e.g. AB1-12) to dispatch maintenance directly to that location.
                   </span>
@@ -384,7 +384,7 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
                           {meta.label}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2">
                         {meta.description}
                       </p>
                     </button>
@@ -401,7 +401,7 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
               <div className="flex items-center gap-2 flex-wrap">
                 {(["low", "medium", "high", "urgent"] as ComplaintPriority[]).map((p) => {
                   const isSelected = priority === p;
-                  let colorClass = "border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400";
+                  let colorClass = "border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300";
                   if (isSelected) {
                     if (p === "urgent") colorClass = "bg-rose-600 text-white border-rose-400 shadow-rose-900/40";
                     else if (p === "high") colorClass = "bg-orange-600 text-white border-orange-400 shadow-orange-900/40";
@@ -433,7 +433,7 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Smart lock solenoid stuck on Stand AB2-14"
-                className="w-full bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="w-full bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
             </div>
 
@@ -443,7 +443,7 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                   Detailed Description of the Problem
                 </label>
-                <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                <span className="text-[11px] text-slate-600 dark:text-slate-400">
                   {description.length} characters
                 </span>
               </div>
@@ -452,7 +452,7 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe what occurred, error messages, physical condition of the stand or rack, and time of incident..."
-                className="w-full bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"
+                className="w-full bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"
               />
             </div>
 
@@ -545,7 +545,7 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
                 <MessageSquare className="size-4.5 text-sky-500 dark:text-sky-400" />
                 <span>My Registered Tickets ({userComplaints.length})</span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Live status tracking for complaints submitted by {user?.name || "you"}
               </p>
             </div>
@@ -559,7 +559,7 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
                   className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all ${
                     statusFilter === st
                       ? "bg-[#1d4ed8] text-white shadow-sm"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
                   }`}
                 >
                   {st}
@@ -569,7 +569,7 @@ export const ComplaintsScreen: React.FC<ComplaintsScreenProps> = ({
           </div>
 
           {filteredHistory.length === 0 ? (
-            <div className="py-12 text-center space-y-3 text-slate-400">
+            <div className="py-12 text-center space-y-3 text-slate-600 dark:text-slate-400">
               <div className="size-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-500">
                 <CheckCircle2 className="size-6" />
               </div>

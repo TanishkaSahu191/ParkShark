@@ -161,7 +161,7 @@ export const LocationTracerModal: React.FC<LocationTracerModalProps> = ({
               <h2 className="text-base font-bold text-slate-900 dark:text-white font-display">
                 Smart Parking Assistant
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Live location tracing & nearest slot matching
               </p>
             </div>
@@ -170,7 +170,7 @@ export const LocationTracerModal: React.FC<LocationTracerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title="Dismiss"
           >
             <X className="size-5" />
@@ -192,7 +192,7 @@ export const LocationTracerModal: React.FC<LocationTracerModalProps> = ({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Tracing Your Location...
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-xs mx-auto">
                 Connecting to campus GPS beacons and mapping your coordinates to VIT Bhopal University 3D ground.
               </p>
             </div>
@@ -208,15 +208,15 @@ export const LocationTracerModal: React.FC<LocationTracerModalProps> = ({
             {/* User Location Detected Banner */}
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2.5">
-                <div className="size-8 rounded-lg bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="size-8 rounded-lg bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <CheckCircle2 className="size-4" />
                 </div>
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <span>Location Traced:</span>
-                    <span className="text-emerald-600 dark:text-emerald-400">{gpsData.placeName}</span>
+                    <span className="text-emerald-700 dark:text-emerald-400">{gpsData.placeName}</span>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono mt-0.5">
                     GPS: {gpsData.lat.toFixed(4)}° N, {gpsData.lng.toFixed(4)}° E &bull; Grid ({sim.x.toFixed(1)}, {sim.z.toFixed(1)})
                   </div>
                 </div>
