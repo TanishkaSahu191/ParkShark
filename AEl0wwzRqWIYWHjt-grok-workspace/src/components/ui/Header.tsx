@@ -181,16 +181,14 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
                       aria-checked={sharePresence}
                       aria-label="Show me to other students"
                       onClick={() => void handleToggleSharePresence()}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
-                        sharePresence
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${sharePresence
                           ? "bg-emerald-600 border-emerald-500"
                           : "bg-slate-300 dark:bg-slate-700 border-slate-300 dark:border-slate-600"
-                      }`}
+                        }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block size-3.5 transform rounded-full bg-white shadow transition-transform ${
-                          sharePresence ? "translate-x-4" : "translate-x-0.5"
-                        }`}
+                        className={`pointer-events-none inline-block size-3.5 transform rounded-full bg-white shadow transition-transform ${sharePresence ? "translate-x-4" : "translate-x-0.5"
+                          }`}
                       />
                     </button>
                   </div>
@@ -256,11 +254,10 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateRoute }) => {
             onClick={toggleLowGraphics}
             title={lowGraphics ? "Low Graphics Mode: ON (High FPS, shadows disabled)" : "High Fidelity Mode (Full shadows & trees)"}
             aria-label="Toggle Low Graphics mode for performance"
-            className={`p-2 rounded-xl transition-colors flex items-center gap-1 ${
-              lowGraphics
+            className={`p-2 rounded-xl transition-colors flex items-center gap-1 ${lowGraphics
                 ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60"
                 : "text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"
-            }`}
+              }`}
           >
             <Zap className={`size-4.5 ${lowGraphics ? "fill-amber-400 text-amber-500" : ""}`} />
             <span className="hidden md:inline text-[10px] font-bold uppercase tracking-wider">

@@ -25,6 +25,7 @@ import { DashboardScreen } from "@/pages/DashboardScreen";
 import { ComplaintsScreen } from "@/pages/ComplaintsScreen";
 import { AdminQrCodesScreen } from "@/pages/AdminQrCodesScreen";
 import { AdminScreen } from "@/pages/AdminScreen";
+import { LegalScreen } from "@/pages/LegalScreen";
 
 export const AppShellContent: React.FC = () => {
   const [mounted, setMounted] = useState(false);
@@ -34,6 +35,7 @@ export const AppShellContent: React.FC = () => {
   const [currentPath, setCurrentPath] = useState<string>(() => {
     if (typeof window !== "undefined") {
       const p = window.location.pathname;
+      if (p === "/privacy" || p === "/terms") return p;
       const cached = localStorage.getItem("parkshark_auth_user");
       if (!cached) return "/login";
       return p === "/" || p === "" ? "/campus" : p;
@@ -55,11 +57,17 @@ export const AppShellContent: React.FC = () => {
     setMounted(true);
     if (typeof window !== "undefined") {
       const p = window.location.pathname;
+      const isPublicLegal = p === "/privacy" || p === "/terms";
 
       if (!isAuthenticated) {
-        if (currentPath !== "/login") setCurrentPath("/login");
-        if (p !== "/login") {
-          window.history.replaceState(null, "", "/login");
+        if (isPublicLegal || currentPath === "/privacy" || currentPath === "/terms") {
+          const target = isPublicLegal ? p : currentPath;
+          if (currentPath !== target) setCurrentPath(target);
+        } else {
+          if (currentPath !== "/login") setCurrentPath("/login");
+          if (p !== "/login") {
+            window.history.replaceState(null, "", "/login");
+          }
         }
       } else {
         const next = p === "/" || p === "" || p === "/login" ? "/campus" : p;
@@ -72,7 +80,7 @@ export const AppShellContent: React.FC = () => {
       const onPopState = () => {
         const path = window.location.pathname;
         if (!useAuthStore.getState().isAuthenticated) {
-          setCurrentPath("/login");
+          setCurrentPath(path === "/privacy" || path === "/terms" ? path : "/login");
         } else {
           setCurrentPath(path === "/" || path === "" ? "/campus" : path);
         }
@@ -84,6 +92,9 @@ export const AppShellContent: React.FC = () => {
   }, [isAuthenticated, currentPath]);
 
   // Parse path and params
+  const isPrivacyRoute = currentPath === "/privacy";
+  const isTermsRoute = currentPath === "/terms";
+  const isLegalRoute = isPrivacyRoute || isTermsRoute;
   const isNavigateRoute = currentPath.startsWith("/navigate/");
   const navigateStandId = isNavigateRoute ? currentPath.replace("/navigate/", "") : null;
 
@@ -126,7 +137,8 @@ export const AppShellContent: React.FC = () => {
     isLockRoute ||
     isComplaintsRoute ||
     isAdminQrRoute ||
-    isAdminRoute;
+    isAdminRoute ||
+    isLegalRoute;
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-100 dark:bg-[#08162b] text-slate-900 dark:text-slate-100 select-none flex flex-col font-sans transition-colors duration-200">
@@ -193,7 +205,9 @@ export const AppShellContent: React.FC = () => {
           isCampusRoute || isNavigateRoute ? "pointer-events-none" : "pointer-events-auto"
         }`}
       >
-        {!isAuthenticated || isLoginRoute ? (
+        {isLegalRoute ? (
+          <LegalScreen mode={isPrivacyRoute ? "privacy" : "terms"} onNavigate={navigate} />
+        ) : !isAuthenticated || isLoginRoute ? (
           <LoginScreen onNavigate={navigate} />
         ) : (
           <>

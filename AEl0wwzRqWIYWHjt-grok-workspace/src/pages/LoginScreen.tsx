@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
+import { ShieldCheck, AlertCircle, Loader2, GraduationCap, Eye } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useUIStore } from "@/store/useUIStore";
 import { firebaseConfigError } from "@/services/firebase";
 import {
-  COLLEGE_DOMAIN,
   formatGoogleAuthError,
   signInWithCollegeGoogle,
 } from "@/services/authService";
@@ -95,11 +94,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
             className="size-20 mx-auto object-contain mb-3 drop-shadow-2xl"
           />
           <h1 className="text-2xl font-bold font-display tracking-tight text-slate-900 dark:text-white flex items-center justify-center gap-1.5">
-            <span>Park</span><span className="text-[#00c2cb]">Shark</span>
-            <span className="text-slate-600 dark:text-slate-300 font-normal">Login</span>
+            <span>Welcome to</span>
+            <span>
+              Park<span className="text-[#00c2cb]">Shark</span>
+            </span>
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Smart Bicycle Management & 3D Campus Explorer
+          <p className="text-sm text-slate-700 dark:text-slate-300 mt-1.5">
+            Find a free cycle stand and park securely at VIT Bhopal
           </p>
         </div>
 
@@ -108,7 +109,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
           <div
             id="firebase-config-error"
             role="alert"
-            className="mb-5 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5"
+            className="mb-5 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-sm text-amber-900 dark:text-amber-200 flex items-start gap-2.5"
           >
             <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
             <div className="flex-1 font-medium">{firebaseConfigError}</div>
@@ -120,7 +121,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
           <div
             id="auth-error-message"
             role="alert"
-            className="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/80 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5"
+            className="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/80 text-sm text-red-700 dark:text-red-300 flex items-start gap-2.5"
           >
             <AlertCircle className="size-4 shrink-0 text-red-500 dark:text-red-400 mt-0.5" />
             <div className="flex-1 font-medium">{error}</div>
@@ -129,9 +130,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
 
         <div className="space-y-4">
           {isLoading ? (
-            <div className="py-6 flex flex-col items-center justify-center gap-2 text-slate-600 dark:text-slate-300">
+            <div className="py-6 flex flex-col items-center justify-center gap-2 text-slate-700 dark:text-slate-300">
               <Loader2 className="size-6 animate-spin text-[#00c2cb]" />
-              <span className="text-xs font-medium">Checking campus session...</span>
+              <span className="text-sm font-medium">Checking campus session...</span>
             </div>
           ) : (
             <Button
@@ -142,29 +143,60 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
               disabled={Boolean(firebaseConfigError)}
               isLoading={isSubmitting}
               onClick={handleGoogleSignIn}
-              className="!bg-white hover:!bg-slate-50 !text-slate-900 border border-slate-300 dark:border-slate-600 shadow-md py-3 font-semibold"
+              className="!bg-white hover:!bg-slate-50 !text-slate-900 border border-slate-300 dark:border-slate-600 shadow-md py-3 text-sm font-semibold"
               leftIcon={!isSubmitting ? <GoogleLogoIcon /> : undefined}
             >
-              {isSubmitting ? "Signing in with Google..." : "Sign in with Google"}
+              {isSubmitting ? "Continuing with VIT Google account..." : "Continue with VIT Google account"}
             </Button>
           )}
 
-          <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 text-xs text-slate-700 dark:text-slate-300 text-center space-y-1">
-            <p className="font-semibold text-slate-900 dark:text-sky-200">
-              College Google Account Required
+          {/* Legal Consent Line (12px) */}
+          <p className="text-xs text-slate-600 dark:text-slate-400 text-center leading-relaxed">
+            By continuing you agree to the{" "}
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("/privacy");
+              }}
+              className="font-semibold text-sky-700 dark:text-sky-400 underline underline-offset-2 hover:text-sky-800 dark:hover:text-sky-300"
+            >
+              Privacy Policy
+            </a>{" "}
+            and{" "}
+            <a
+              href="/terms"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("/terms");
+              }}
+              className="font-semibold text-sky-700 dark:text-sky-400 underline underline-offset-2 hover:text-sky-800 dark:hover:text-sky-300"
+            >
+              Terms
+            </a>
+            .
+          </p>
+
+          <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 text-sm text-slate-800 dark:text-slate-200 space-y-2.5 text-left">
+            <p className="text-sm font-semibold text-slate-900 dark:text-sky-200 text-center">
+              Use your @vitbhopal.ac.in account
             </p>
-            <p>
-              Select your <span className="font-mono font-semibold text-sky-700 dark:text-sky-300">@{COLLEGE_DOMAIN}</span> Google account to enter campus. Personal Gmail accounts are rejected.
-            </p>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400 pt-1">
-              Location in the 3D campus is shared live with other online students and is not stored.
-            </p>
+            <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300 leading-snug">
+              <GraduationCap className="size-4 shrink-0 text-sky-600 dark:text-sky-400 mt-0.5" />
+              <span>Only VIT Bhopal accounts can sign in.</span>
+            </div>
+            <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300 leading-snug">
+              <Eye className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
+              <span>
+                Your character is visible to other online students. Your real location is never used.
+              </span>
+            </div>
           </div>
 
-          <div className="pt-1 text-center text-xs text-slate-600 dark:text-slate-400">
+          <div className="pt-1 text-center text-sm text-slate-600 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-              Secured by Firebase Google Authentication
+              <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+              <span>Secured by Firebase Google Authentication</span>
             </span>
           </div>
         </div>
