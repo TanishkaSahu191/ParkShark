@@ -339,23 +339,15 @@ export const NavigationScreen: React.FC<NavigationScreenProps> = ({ standId, onN
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 pt-0.5">
+              <div className="pt-0.5">
                 <Button
                   variant="outline"
                   size="sm"
+                  fullWidth
                   onClick={handleCancel}
                   className="border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 font-semibold text-xs"
                 >
                   Close
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => onNavigate(`/lock/${stand.id}`)}
-                  leftIcon={<QrCode className="size-3.5" />}
-                  className="bg-sky-600 hover:bg-sky-500 font-bold text-xs"
-                >
-                  Scan QR
                 </Button>
               </div>
             </div>
