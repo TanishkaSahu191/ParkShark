@@ -69,7 +69,7 @@ async function main() {
     const errBox = page.locator("#auth-error-message");
     await errBox.waitFor({ state: "visible", timeout: 15000 });
     const errText = await errBox.textContent();
-    assert.match(errText || "", /Please use your college email/i);
+    assert.match(errText || "", /Please sign in with your VIT Bhopal college email/i);
     console.log("PASS Test 1: Rejected outsider@gmail.com ->", errText?.trim());
 
     // Test 2: Verified college Google account logs in & parses roll number

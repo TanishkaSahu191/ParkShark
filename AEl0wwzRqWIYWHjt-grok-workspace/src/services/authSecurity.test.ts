@@ -1,12 +1,15 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { resolveFirebaseEnv } from "../utils/firebaseEnv.ts";
 
 const COLLEGE_DOMAIN = "vitbhopal.ac.in";
 
 function isCollegeEmail(email?: string | null): boolean {
   if (!email || typeof email !== "string") return false;
-  return email.trim().toLowerCase().endsWith(`@${COLLEGE_DOMAIN}`);
+  const trimmed = email.trim().toLowerCase();
+  const suffix = `@${COLLEGE_DOMAIN}`;
+  return trimmed.endsWith(suffix) && trimmed.indexOf("@") === trimmed.length - suffix.length;
 }
 
 function parseRollNumberFromEmail(email?: string | null): string | null {
@@ -29,8 +32,11 @@ function requireCollegeUser(request: any) {
     throw new Error("permission-denied: Verified college email is required.");
   }
   const email = typeof token.email === "string" ? token.email.trim().toLowerCase() : "";
-  if (!email.endsWith(`@${COLLEGE_DOMAIN}`)) {
-    throw new Error(`permission-denied: Please use your college email (@${COLLEGE_DOMAIN}).`);
+  const atIndex = email.indexOf("@");
+  const isStrictCollegeEmail =
+    atIndex > 0 && email.slice(atIndex + 1) === COLLEGE_DOMAIN && email.endsWith(`@${COLLEGE_DOMAIN}`);
+  if (!isStrictCollegeEmail) {
+    throw new Error(`permission-denied: Please sign in with your VIT Bhopal college email (@${COLLEGE_DOMAIN}).`);
   }
   return {
     uid: auth.uid,
@@ -79,9 +85,11 @@ describe("Google College Authentication, Admin Claims & Scrypt PIN Security", ()
     assert.throws(() => requireCollegeUser({ auth: null }), /unauthenticated/);
   });
 
-  test("rejects non-college email addresses on both client helper and Cloud Functions", () => {
+  test("rejects non-college email addresses and lookalike domains on both client helper and Cloud Functions", () => {
     assert.equal(isCollegeEmail("student@gmail.com"), false);
-    assert.equal(isCollegeEmail("student@vitbhopal.ac.in.evil.com"), false);
+    assert.equal(isCollegeEmail("student@vitbhopal.ac.in.fake.com"), false);
+    assert.equal(isCollegeEmail("student@sub.vitbhopal.ac.in"), false);
+    assert.equal(isCollegeEmail("tanishka.25bce10056@vitbhopal.ac.in"), true);
 
     assert.throws(
       () =>
@@ -93,6 +101,47 @@ describe("Google College Authentication, Admin Claims & Scrypt PIN Security", ()
         }),
       /permission-denied.*college email/
     );
+
+    assert.throws(
+      () =>
+        requireCollegeUser({
+          auth: {
+            uid: "uid-fake-domain",
+            token: { email: "student@vitbhopal.ac.in.fake.com", email_verified: true },
+          },
+        }),
+      /permission-denied.*college email/
+    );
+  });
+
+  test("enforces Firebase env config validation and prevents emulator mode in production builds", () => {
+    // Missing required keys -> explicit error message (never silent demo-parkshark-key)
+    const missing = resolveFirebaseEnv({ VITE_USE_EMULATOR: "false" }, false);
+    assert.equal(missing.isConfigured, false);
+    assert.ok(missing.missingKeys.includes("VITE_FIREBASE_API_KEY"));
+    assert.ok(missing.missingKeys.includes("VITE_FIREBASE_DATABASE_URL"));
+    assert.match(missing.configError || "", /Missing environment variable/);
+
+    const fullEnv = {
+      VITE_FIREBASE_API_KEY: "test-key",
+      VITE_FIREBASE_AUTH_DOMAIN: "proj.firebaseapp.com",
+      VITE_FIREBASE_PROJECT_ID: "proj",
+      VITE_FIREBASE_STORAGE_BUCKET: "proj.appspot.com",
+      VITE_FIREBASE_MESSAGING_SENDER_ID: "12345",
+      VITE_FIREBASE_APP_ID: "1:12345:web:abc",
+      VITE_FIREBASE_DATABASE_URL: "https://proj-default-rtdb.firebaseio.com",
+      VITE_USE_EMULATOR: "true",
+    };
+
+    // Dev allows emulator when explicitly true
+    const devEmu = resolveFirebaseEnv(fullEnv, false);
+    assert.equal(devEmu.isConfigured, true);
+    assert.equal(devEmu.useEmulator, true);
+
+    // Production ALWAYS ignores VITE_USE_EMULATOR=true
+    const prodForced = resolveFirebaseEnv(fullEnv, true);
+    assert.equal(prodForced.isConfigured, true);
+    assert.equal(prodForced.useEmulator, false);
   });
 
   test("rejects unverified college email addresses", () => {

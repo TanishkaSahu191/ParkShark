@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
+import { ShieldCheck, AlertCircle, Loader2, FlaskConical } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useUIStore } from "@/store/useUIStore";
+import { firebaseConfigError, isEmulatorMode } from "@/services/firebase";
 import {
   COLLEGE_DOMAIN,
-  NON_COLLEGE_EMAIL_ERROR,
+  formatGoogleAuthError,
   signInWithCollegeGoogle,
 } from "@/services/authService";
 
@@ -63,19 +64,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
       onNavigate("/campus");
     } catch (err: any) {
       console.error("[LoginScreen] Google Sign-In error:", err);
-
-      const code = err?.code as string | undefined;
-      if (err?.message === NON_COLLEGE_EMAIL_ERROR) {
-        setError(NON_COLLEGE_EMAIL_ERROR);
-      } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-        setError("Sign-in popup was closed. Click below and select your college Google account.");
-      } else if (code === "auth/popup-blocked") {
-        setError("Pop-up blocked by your browser. Please allow pop-ups and try again.");
-      } else if (code === "auth/network-request-failed") {
-        setError("Network error while contacting Google Sign-In. Check your connection or emulator.");
-      } else {
-        setError(err?.message || "Failed to sign in with Google. Please try again.");
-      }
+      setError(formatGoogleAuthError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -114,6 +103,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
           </p>
         </div>
 
+        {/* Emulator Mode Banner (only rendered in dev emulator mode, never in prod or real Firebase) */}
+        {isEmulatorMode && (
+          <div
+            id="emulator-mode-banner"
+            className="mb-4 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/50 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-center gap-2 text-center"
+          >
+            <FlaskConical className="size-4 shrink-0 text-amber-500" />
+            <span>EMULATOR MODE: fake login</span>
+          </div>
+        )}
+
+        {/* Missing Firebase Env Error Alert */}
+        {firebaseConfigError && (
+          <div
+            id="firebase-config-error"
+            role="alert"
+            className="mb-5 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5"
+          >
+            <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+            <div className="flex-1 font-medium">{firebaseConfigError}</div>
+          </div>
+        )}
+
         {/* Error Alert */}
         {error && (
           <div
@@ -136,10 +148,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
             <Button
               id="google-signin-button"
               type="button"
+              variant="outline"
               fullWidth
+              disabled={Boolean(firebaseConfigError)}
               isLoading={isSubmitting}
               onClick={handleGoogleSignIn}
-              className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 dark:border-slate-600 shadow-md py-3 font-semibold"
+              className="!bg-white hover:!bg-slate-50 !text-slate-900 border border-slate-300 dark:border-slate-600 shadow-md py-3 font-semibold"
               leftIcon={!isSubmitting ? <GoogleLogoIcon /> : undefined}
             >
               {isSubmitting ? "Signing in with Google..." : "Sign in with Google"}

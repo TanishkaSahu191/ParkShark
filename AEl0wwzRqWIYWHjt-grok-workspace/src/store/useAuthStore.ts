@@ -9,6 +9,7 @@ export interface UserProfile {
   email: string;
   photoURL: string | null;
   rollNumber: string | null;
+  rollVerificationStatus?: "verified" | "pending";
   /** Compatibility alias mirroring rollNumber when available */
   collegeId: string;
   isAdmin: boolean;

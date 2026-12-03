@@ -52,10 +52,13 @@ export function requireCollegeUser(request: any): VerifiedCollegeCaller {
   }
 
   const email = typeof token.email === "string" ? token.email.trim().toLowerCase() : "";
-  if (!email.endsWith(`@${COLLEGE_DOMAIN}`)) {
+  const atIndex = email.indexOf("@");
+  const isStrictCollegeEmail =
+    atIndex > 0 && email.slice(atIndex + 1) === COLLEGE_DOMAIN && email.endsWith(`@${COLLEGE_DOMAIN}`);
+  if (!isStrictCollegeEmail) {
     throw new HttpsError(
       "permission-denied",
-      `Please use your college email (@${COLLEGE_DOMAIN}).`
+      `Please sign in with your VIT Bhopal college email (@${COLLEGE_DOMAIN}).`
     );
   }
 

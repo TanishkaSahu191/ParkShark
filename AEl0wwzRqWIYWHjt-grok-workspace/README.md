@@ -224,25 +224,38 @@ npm run typecheck
 
 ---
 
-## 🔐 Google Authentication & Local Emulator Testing
+## 🔐 Real Google Sign-In & Local Emulator Setup
 
-ParkShark uses **Firebase Google Sign-In** restricted strictly to verified `@vitbhopal.ac.in` accounts (set via `VITE_COLLEGE_DOMAIN` / `COLLEGE_DOMAIN`). Personal Gmail or unverified accounts are rejected on both the frontend and backend.
+ParkShark uses **Firebase Google Sign-In** restricted strictly to verified `@vitbhopal.ac.in` accounts (`hd: "vitbhopal.ac.in"`, `prompt: "select_account"`). Real Firebase is the default for `npm run dev`, while `npm run dev:emulator` runs locally against the Firebase Emulator Suite. Production builds (`npm run build`) automatically ignore `VITE_USE_EMULATOR=true`.
 
-### Assigning Admin Privileges (`scripts/setAdmin.js`)
-Admin access is granted exclusively through Firebase custom claims (`admin: true`):
-```bash
-node scripts/setAdmin.js admin.name@vitbhopal.ac.in
-```
+### Setup Checklist (Real Firebase Project)
+1. In **Firebase Console → Authentication → Sign-in method**: enable **Google** and choose a project support email.
+2. In **Authentication → Settings → Authorized domains**: confirm `localhost` is listed (and add your production hosting domain later).
+3. Copy `.env.example` to `.env.local` inside `AEl0wwzRqWIYWHjt-grok-workspace/` and fill in all Web App config values (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_DATABASE_URL`), keeping `VITE_USE_EMULATOR=false`.
+4. Run `npm run dev` and sign in with your real `@vitbhopal.ac.in` college Google account.
+5. **Confirm it is real Google Sign-In**: the login pop-up address starts with `accounts.google.com` (and there is no `"EMULATOR MODE: fake login"` banner), and your user appears under **Firebase Console → Authentication → Users**.
+6. **Workspace note**: if VIT Bhopal Google Workspace blocks third-party sign-in (`auth/admin-restricted-operation`), your college IT admin may need to allow the OAuth app in Google Admin Console.
 
-### Testing Login Locally with Firebase Emulator
-1. Set `VITE_USE_FIREBASE_EMULATOR=true` in `.env.local`.
-2. Start the Firebase Emulator Suite (`firebase emulators:start`) and run `npm run dev`.
-3. Click **Sign in with Google** on `/login` and add/select a test `@vitbhopal.ac.in` Google account in the Auth Emulator popup.
-4. To test Admin features locally:
-   ```bash
-   FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=parkshark-vit node scripts/setAdmin.js your.name@vitbhopal.ac.in
-   ```
-   Then log out and sign back in so Firebase refreshes the custom claims in your ID token.
+### Assigning Admin Privileges Safely (`scripts/setAdmin.js`)
+Admin privileges come exclusively from the Firebase custom claim `admin: true` (never an email check):
+
+- **Against your real Firebase project** (never commit service-account JSON keys; `.gitignore` ignores them automatically):
+  1. Download a temporary service account key from **Firebase Console → Project Settings → Service accounts → Generate new private key**, save it outside the repo, and set `GOOGLE_APPLICATION_CREDENTIALS` in your shell.
+  2. Have the target user sign in at least once so their UID exists in Firebase Auth.
+  3. Run:
+     ```bash
+     node scripts/setAdmin.js faculty.admin@vitbhopal.ac.in
+     ```
+  4. Have the user log out and sign back in to refresh their ID token.
+
+- **Against the local Firebase Emulator**:
+  ```bash
+  npm run dev:emulator
+  ```
+  And in another terminal:
+  ```bash
+  FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=parkshark-vit node scripts/setAdmin.js tanishka.25bce10056@vitbhopal.ac.in
+  ```
 
 ---
 

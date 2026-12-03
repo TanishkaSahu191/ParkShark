@@ -7,13 +7,13 @@ service cloud.firestore {
     // Helper Functions & College-Verified RBAC
     // ===============================================================
 
-    // Rejects unauthenticated, unverified, or non-college Google accounts
+    // Rejects unauthenticated, unverified, or non-college Google accounts (blocks lookalike domains)
     function isCollegeUser() {
       return request.auth != null &&
         request.auth.uid != null &&
         request.auth.token.email_verified == true &&
         request.auth.token.email is string &&
-        request.auth.token.email.matches('.*@vitbhopal\\.ac\\.in$');
+        request.auth.token.email.matches('^[^@]+@vitbhopal\\.ac\\.in$');
     }
 
     function isOwner(userId) {

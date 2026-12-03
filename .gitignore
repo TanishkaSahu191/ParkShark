@@ -17,6 +17,9 @@ yarn-error.log*
 .env.local
 .env.*.local
 *.env
+*serviceAccount*.json
+service-account*.json
+*firebase-adminsdk*.json
 
 # Firebase & Emulators
 .firebase/

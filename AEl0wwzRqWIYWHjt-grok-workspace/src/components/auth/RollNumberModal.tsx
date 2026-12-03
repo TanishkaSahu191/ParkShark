@@ -51,7 +51,7 @@ export const RollNumberModal: React.FC = () => {
               One-Time Roll Number Setup
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              We couldn't find a roll number in {user.email}. Enter it once to complete your profile.
+              We couldn&apos;t find a roll number in {user.email}. Enter it once so an admin can verify your profile.
             </p>
           </div>
         </div>

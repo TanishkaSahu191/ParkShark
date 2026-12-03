@@ -11,6 +11,7 @@ import { useBikesStore } from "@/store/useBikesStore";
 export function subscribeToStands(
   onUpdate?: (stands: Stand[]) => void
 ): () => void {
+  if (!db) return () => {};
   const standsCol = collection(db, "stands");
 
   let unsubscribe: () => void = () => {};

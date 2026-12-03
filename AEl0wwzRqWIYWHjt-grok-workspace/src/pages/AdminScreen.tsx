@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   ShieldCheck,
   Flame,
@@ -39,7 +39,10 @@ import {
   parseStudentCsv,
   bulkRegisterStudents,
   getRegisteredStudents,
+  fetchPendingRollVerifications,
+  approveUserRollNumber,
   type PreRegisteredStudent,
+  type PendingRollVerification,
 } from "@/services/authService";
 import {
   useComplaintStore,
@@ -95,6 +98,24 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
   const [registeredList, setRegisteredList] = useState<PreRegisteredStudent[]>(() =>
     getRegisteredStudents()
   );
+  const [pendingRolls, setPendingRolls] = useState<PendingRollVerification[]>([]);
+  const [verifyingUid, setVerifyingUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.isAdmin && user?.role !== "admin") return;
+    void fetchPendingRollVerifications().then(setPendingRolls);
+  }, [user?.isAdmin, user?.role]);
+
+  const handleApproveRoll = async (uid: string, rollNumber: string) => {
+    setVerifyingUid(uid);
+    try {
+      await approveUserRollNumber(uid);
+      setPendingRolls((prev) => prev.filter((item) => item.uid !== uid));
+      showToast(`Verified roll number ${rollNumber}.`, "success");
+    } finally {
+      setVerifyingUid(null);
+    }
+  };
 
   const stats = useMemo(() => getOccupancyStats(), [stands, getOccupancyStats]);
 
@@ -883,6 +904,49 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({ onNavigate }) => {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            )}
+
+            {/* Pending Manual Roll Number Verifications */}
+            {pendingRolls.length > 0 && (
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <ShieldCheck className="size-4 text-amber-500" />
+                    <span>Pending Roll Number Verifications ({pendingRolls.length})</span>
+                  </h4>
+                  <span className="text-xs text-slate-500">Entered manually by user</span>
+                </div>
+
+                <div className="space-y-2">
+                  {pendingRolls.map((item) => (
+                    <div
+                      key={item.uid}
+                      className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-700/50 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div>
+                        <span className="font-semibold text-slate-900 dark:text-white">
+                          {item.name}
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400 ml-2">
+                          ({item.email})
+                        </span>
+                        <div className="font-mono font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+                          Submitted Roll: {item.rollNumber}
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        isLoading={verifyingUid === item.uid}
+                        onClick={() => void handleApproveRoll(item.uid, item.rollNumber)}
+                        className="text-xs bg-emerald-600 hover:bg-emerald-500 shrink-0"
+                      >
+                        Verify Roll
+                      </Button>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
